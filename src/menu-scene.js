@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CLUBS, CLUB_ORDER } from './physics.js';
 import { createClubRig, clubShaftDirection } from './club-rig.js';
@@ -25,7 +26,7 @@ function limb(parent,from,to,radius,finish){
 function golfer(scene){
   const loader=new THREE.TextureLoader(),textures={};
   for(const [role,file] of [['tweed','tweed.png'],['knit','knit.png'],['tweedNormal','tweed-normal.png'],['knitNormal','knit-normal.png']]){
-    const texture=loader.load('/models/gentleman-golfer/'+file);
+    const texture=loader.load(publicAsset('models/gentleman-golfer/'+file));
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;
     if(!role.endsWith('Normal'))texture.colorSpace=THREE.SRGBColorSpace;
     textures[role]=texture;

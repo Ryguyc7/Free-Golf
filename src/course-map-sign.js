@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {createChampionshipLayout} from './championship-course.js';
 import atlasData from './assets/course-map-atlas.json' with {type:'json'};
@@ -82,7 +83,7 @@ export function createCourseMapTexture(course,renderer,{half=null}={}){
     ctx.fillStyle='#fff3d2';ctx.font=`700 32px ${font}`;ctx.fillText(`${data.record.courseStrokes} STROKES  (${data.record.courseUnderPar})`,970,733);
     texture.needsUpdate=true;
   };
-  atlas.onload=()=>{atlasReady=true;draw();};atlas.src='/images/course-hole-maps.png';
+  atlas.onload=()=>{atlasReady=true;draw();};atlas.src=publicAsset('images/course-hole-maps.png');
   draw();document.fonts?.load(`700 49px ${font}`).then(draw).catch(()=>{});return texture;
 }
 

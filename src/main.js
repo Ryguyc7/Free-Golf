@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { applyPlayerLook } from './camera-look.js';
 import { createTabCloseGuard } from './tab-close-guard.js';
 import { bindFullscreenToggle } from './fullscreen.js';
@@ -230,7 +231,7 @@ turf.grassMaterial.color.set('#ffffff');
 const flagHoles=cups.map(cup=>createFlagHole(cup));
 for(const flagHole of flagHoles){
   scene.add(flagHole.root);
-  flagHole.loadModel('/models/golf-flag.glb').catch(error=>console.warn('Custom flag unavailable; using the range flag.',error));
+  flagHole.loadModel(publicAsset('models/golf-flag.glb')).catch(error=>console.warn('Custom flag unavailable; using the range flag.',error));
 }
 const windWisps=new WindWisps();
 scene.add(windWisps);

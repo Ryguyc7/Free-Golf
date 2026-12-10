@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCartMaterials, cartMaterialFor, addCartDetails } from './golf-cart-details.js';
 import { createGolfCartHeadlights } from './golf-cart-headlights.js';
@@ -73,7 +74,7 @@ export function prepareGolfCartModel(source){
 }
 
 const sources=new Map();
-export async function loadGolfCartModel(url='/models/golf-cart.glb'){
+export async function loadGolfCartModel(url=publicAsset('models/golf-cart.glb')){
   if(!sources.has(url))sources.set(url,new GLTFLoader().loadAsync(url).catch(error=>{sources.delete(url);throw error;}));
   return prepareGolfCartModel((await sources.get(url)).scene);
 }

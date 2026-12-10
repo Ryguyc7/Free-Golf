@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadTreePack } from './tree-pack.js';
 import { createSceneryFromLayout } from './scenery.js';
@@ -33,7 +34,7 @@ export function createClubhouseHub({scene,camera,canvas,person,sign,onPlay,onOpt
   person.styling.apply(style);
   const avatar=createClubhouseAvatar(person.character,{reducedMotion});avatar.apply(style);scene.add(avatar.root);
   sign.position.set(-3.7,0,-3.5);
-  const logoTexture=new THREE.TextureLoader().load('/images/free-golf-logo.png');logoTexture.colorSpace=THREE.SRGBColorSpace;
+  const logoTexture=new THREE.TextureLoader().load(publicAsset('images/free-golf-logo.png'));logoTexture.colorSpace=THREE.SRGBColorSpace;
   const logoGeometry=new THREE.PlaneGeometry(4.55,4.55*760/1140),uv=logoGeometry.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,(45+uv.getX(i)*1140)/1254,(1254-1045+uv.getY(i)*760)/1254);
   const logo=new THREE.Mesh(logoGeometry,new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,depthWrite:false,toneMapped:false}));logo.name='Free Golf title on wooden board';logo.position.set(0,2.32,.15);sign.add(logo);

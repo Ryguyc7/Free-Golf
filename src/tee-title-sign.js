@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { createMenuSign } from './menu-sign.js';
 import { EYE_HEIGHT } from './club-pose.js';
 
@@ -30,7 +31,7 @@ export function createTeeTitleSign(scene,terrain){
   sign.position.set(8.5,terrain.height(8.5,-1.25),-1.25);
   sign.rotation.y=-Math.PI/2;
   sign.scale.setScalar(.7);
-  const logo=new THREE.TextureLoader().load('/images/free-golf-logo.png');
+  const logo=new THREE.TextureLoader().load(publicAsset('images/free-golf-logo.png'));
   logo.colorSpace=THREE.SRGBColorSpace;
   logo.repeat.set(1140/1254,760/1254);
   logo.offset.set(45/1254,(1254-1045)/1254);

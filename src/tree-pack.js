@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import {publicAsset} from './public-asset.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ConvexHull } from 'three/addons/math/ConvexHull.js';
 
 export const TREE_PACK_SCALE=3;
 let pending;
 export function loadTreePack(){
-  return pending??=new GLTFLoader().loadAsync('/models/low_poly_trees.glb').then(asset=>prepareTreePack(asset.scene));
+  return pending??=new GLTFLoader().loadAsync(publicAsset('models/low_poly_trees.glb')).then(asset=>prepareTreePack(asset.scene));
 }
 
 function textureReader(material){
