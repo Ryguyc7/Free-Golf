@@ -1,0 +1,32 @@
+Low poly Golf Flag Animated
+Author: prorookie123
+Source: https://sketchfab.com/3d-models/low-poly-golf-flag-animated-a6ebddcfff9a4c8a912551530ebfdb45
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+User-supplied GLB. Scaled and positioned in-game to fit the existing cup;
+the pole radius is adjusted to match collision geometry. Original cloth
+morph animation is played with speed driven by the game's wind.
+
+Low poly trees
+Author: Aditya Graphical (https://sketchfab.com/Adityakm)
+Source: https://sketchfab.com/3d-models/low-poly-trees-51cae4a194344e8bbfbd0a4cff205f76
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+User-supplied low_poly_trees.glb. Original meshes, authored proportions, UVs,
+normals and embedded textures are preserved. Asset transforms are baked into
+geometry, bases are grounded and a uniform scale adapts them to the course.
+Wood and foliage are separated for instancing and nearby foliage fading.
+The pack's bare tree, stump and rock outcrop are used as additional scenery.
+
+Free Pack - Rocks Stylized
+Author: PolyOne Studio
+Source: https://www.cgtrader.com/free-3d-models/exterior/landscape/free-pack-rocks-stylized
+License: CGTrader Royalty Free License, No AI (free download)
+https://www.cgtrader.com/pages/terms-and-conditions (sections 20, 21A, 21B, 24)
+User supplied the FBX and color texture on 2026-12-08.
+Eleven meshes are compiled into the game, preserving the source pack's
+relative sizes and proportions (FBX centimetres converted to metres), original
+UVs/normals; the shared albedo is resized to 2048px and converted to JPEG.
+Models remain part of the game; the original FBX/archive are not distributed.
+Do not redistribute as standalone assets or use for AI training.

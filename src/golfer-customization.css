@@ -1,0 +1,59 @@
+#golfer-customization[hidden] { display: none; }
+#golfer-customization { --golfer-preview-x: 66%; position: fixed; inset: 0; z-index: 30; background: linear-gradient(90deg,#112319e8, #112319b3 32%,#11231955 46%,transparent 66%); color: #fff9ec; }
+.golfer-editor { position: absolute; inset: 0 auto 0 0; width: min(800px,42vw); padding: clamp(18px,4vh,42px) clamp(16px,3vw,42px); display: flex; flex-direction: column; gap: 22px; }
+.golfer-editor header small { font-size: 11px; letter-spacing: 2px; color: #c5d1aa; }
+.golfer-editor h1 { display: block; font-size: clamp(25px,3.2vw,42px); font-style: normal; margin: 8px 0 0; text-align: left; letter-spacing: 0; line-height: 1.2; color: #fff9ec; -webkit-text-stroke: 0; filter: none; text-shadow: 0 2px 5px #10231555; }
+.golfer-editor button { border: 0; border-radius: 10px; color: #fff9ec; background: #243b2ee6; min-height: 40px; padding: 9px 13px; font-size: 13px; }
+.golfer-editor button:hover { background: #466044; }
+.golfer-editor button[aria-pressed="true"] { background: #d9d6ad; color: #213a2a; box-shadow: 0 0 0 2px #fff9ec; }
+.golfer-tabs { display: flex; gap: 10px; }
+.golfer-tabs button { flex: 1; }
+.golfer-options { flex: 1; min-height: 0; overflow-y: auto; padding: 3px; scrollbar-color: #809476 transparent; }
+.golfer-options[hidden] { display: none; }
+.golfer-options fieldset { border: 0; margin: 0 0 23px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.golfer-options legend { padding: 0 0 11px; font-size: 14px; }
+.golfer-options fieldset[hidden] { display: none; }
+.golfer-options .golfer-face-adjustments { display: grid; gap: 9px; background: #314b3cbd; border-radius: 12px; padding: 12px; margin: 0 0 15px; }
+.golfer-face-adjustments legend { padding: 0 5px; font-size: 12px; color: #e4dfc4; }
+.golfer-face-adjustments label { display: grid; grid-template-columns: 90px minmax(50px,1fr) 48px; align-items: center; gap: 8px; font-size: 11px; }
+.golfer-face-adjustments input { width: 100%; margin: 0; accent-color: #e1d5ae; cursor: pointer; }
+.golfer-face-adjustments input:disabled { opacity: .35; cursor: default; }
+.golfer-face-adjustments output { text-align: right; color: #e1d5ae; font-variant-numeric: tabular-nums; }
+.golfer-editor .golfer-face-adjustments button { min-height: 28px; padding: 5px 8px; font-size: 10px; background: #213b2e; }
+.golfer-face-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 1px 3px 10px; position: sticky; top: 0; padding: 5px 0; background: #192e24f5; z-index: 1; border-radius: 10px; }
+.golfer-face-tabs button { flex: 1; min-width: 0; }
+.golfer-editor .golfer-face-shuffle { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 6px); margin: 0 3px 18px; background: #344d3c; color: #e4e6cc; font-size: 12px; }
+.golfer-face-shuffle svg { width: 20px; height: 20px; }
+.golfer-options .golfer-expression-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(92px,1fr)); gap: 9px; }
+.golfer-editor .golfer-expression { min-width: 0; padding: 3px 4px 9px; display: grid; justify-items: center; gap: 1px; background: linear-gradient(145deg,#dce2c6,#becba7); color: #1e3426; box-shadow: inset 0 1px 0 #f7f5df66,0 2px 3px #0b201b26; }
+.golfer-expression svg { width: 100%; max-width: 90px; height: 72px; overflow: visible; }
+.golfer-expression span { font-size: 10px; line-height: 1.2; }
+.golfer-editor .golfer-expression:hover { background: #edf0d5; }
+.golfer-editor .golfer-expression[aria-pressed="true"] { background: #f2dfaa; box-shadow: 0 0 0 2px #fff9ec,inset 0 0 0 2px #36583b; }
+.golfer-swatch::before { content: ''; display: inline-block; width: 16px; height: 16px; margin-right: 7px; vertical-align: middle; border-radius: 50%; background: var(--swatch); border: 1px solid #ffffff50; }
+.golfer-options .golfer-clothing-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.golfer-editor .golfer-clothing-item { display: grid; justify-items: center; gap: 2px; padding: 3px 5px 9px; background: linear-gradient(145deg,#dce2c6,#becba7); color: #1e3426; box-shadow: inset 0 1px 0 #f7f5df66,0 2px 3px #0b201b26; }
+.golfer-clothing-item[hidden] { display: none; }
+.golfer-clothing-item svg { width: 100%; max-width: 94px; height: 77px; }
+.golfer-clothing-item span { font-size: 11px; line-height: 1.2; }
+.golfer-editor .golfer-clothing-item[aria-pressed="true"] { background: #f2dfaa; box-shadow: 0 0 0 2px #fff9ec,inset 0 0 0 2px #36583b; }
+@media(max-width:650px) { .golfer-options .golfer-clothing-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.golfer-editor footer { display: grid; gap: 8px; }
+.golfer-editor .golfer-done { background: #e1d5ae; color: #233b2b; font-size: 20px; min-height: 49px; }
+.golfer-editor .golfer-reset { background: transparent; color: #d3d8c3; min-height: 30px; padding: 5px; }
+.golfer-editor footer small { text-align: center; color: #b5c4af; font-size: 10px; }
+.golfer-turn-area { position: absolute; inset: 0 0 0 44%; cursor: grab; touch-action: none; }
+.golfer-turn-area.dragging { cursor: grabbing; }
+body.customizing-golfer #hud,body.customizing-golfer .cart-prompt { visibility: hidden; pointer-events: none; }
+@media(min-width:1200px) {
+  .golfer-face-tabs { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+@media(max-aspect-ratio:13/10) {
+  #golfer-customization { --golfer-preview-x: 74%; }
+}
+@media(max-width:650px) {
+  .golfer-editor { gap: 14px; padding: 18px 12px; }
+  .golfer-options fieldset { gap: 6px; margin-bottom: 18px; }
+  .golfer-editor button { padding: 8px; font-size: 11px; }
+  .golfer-options .golfer-expression-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+}

@@ -1,0 +1,10 @@
+Low Poly GolfCart by apolodz
+https://sketchfab.com/apolodz
+https://sketchfab.com/3d-models/low-poly-golfcart-5233072cb81145b99a06eaa94eafdd2e
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Original file supplied by the user. In this game the export transforms are
+normalized, and the wheels are separated for steering, spin and suspension.
+Materials are restyled, the canopy and cushions are rounded, and decorative
+lights, bumpers, steps and wheel-hub details are added at runtime.

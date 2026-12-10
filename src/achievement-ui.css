@@ -1,0 +1,9 @@
+#achievements { margin: 0 0 22px; border: 1px solid #ffffff30; border-radius: 10px; padding: 12px; }
+#achievements summary { cursor: pointer; font-size: 15px; }
+#achievement-count { float: right; color: #d8c695; font-size: 13px; }
+#achievement-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 13px; }
+#achievement-list li { display: grid; gap: 3px; opacity: .65; }
+#achievement-list li.earned { opacity: 1; }
+#achievement-list strong { font-size: 14px; font-weight: 600; }
+#achievement-list .earned strong { color: #e2d09b; }
+#achievement-list span,#achievement-list small { font-size: 11px; line-height: 1.5; }

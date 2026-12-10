@@ -1,0 +1,41 @@
+#round-actions {position:fixed;bottom:108px;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:10px;white-space:nowrap;}
+#round-actions[hidden],#round-actions button[hidden] {display:none;}
+#round-actions button {border:0;border-radius:10px;padding:12px 24px;color:#fff;background:#243920e8;font:700 18px var(--game-font);cursor:pointer;}
+body.menu-open #round-actions {visibility:hidden;}
+#round-finish-card {position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;width:min(660px,calc(100vw - 36px));max-height:76vh;overflow:auto;padding:22px 26px 18px;border-radius:16px;background:#172014e6;color:#fff;font-family:var(--game-font);text-align:center;pointer-events:none;animation:finish-card-in .4s ease-out;}
+#round-finish-card[hidden],#round-finish-card button[hidden] {display:none;}
+body.menu-open #round-finish-card,body.customizing-golfer #round-finish-card {visibility:hidden;}
+#round-finish-card header small {font-size:10px;letter-spacing:1.5px;opacity:.55;}
+#round-finish-card h2 {font-size:25px;margin:8px 0;}
+.finish-result {font-size:14px;color:#fff;margin:0 0 20px;}
+.finish-score-grid {display:grid;gap:12px;}
+.finish-score-grid table {border-collapse:separate;border-spacing:2px;table-layout:fixed;width:100%;font-size:12px;}
+.finish-score-grid th,.finish-score-grid td {padding:6px 1px;border-radius:5px;font-weight:600;}
+.finish-score-grid th:first-child {text-align:left;width:46px;color:#ffffff80;}
+.finish-score-grid thead {color:#ffffffa6;}
+.finish-score-grid tbody tr:first-child {color:#ffffff73;}
+.finish-score-grid .current-hole {background:#ffffff14;color:#fff;}
+.finish-score-grid .score-value {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:2.2em;height:2.2em;border:2px solid transparent;border-radius:50%;color:#fff;}
+.finish-score-grid .score-value.latest-score {border-color:currentColor;}
+#round-finish-card [data-score-tone="over"] {color:#f07878;}
+#round-finish-card [data-score-tone="under"] {color:#f4d36e;}
+#round-finish-card [data-score-tone="par"] {color:#fff;}
+.finish-round-summary {font-size:12px;color:#ffffffa6;margin:18px 0;}
+#round-finish-card footer {display:flex;justify-content:center;flex-wrap:wrap;gap:10px;}
+#round-finish-card .finish-next {background:#e1d5ae;color:#233b2b;}
+#round-finish-card button {pointer-events:auto;min-height:44px;font-size:14px;}
+.finish-walk-hint {display:block;margin-top:12px;font-size:10px;color:#ffffff6b;}
+@keyframes finish-card-in {from {opacity:0;transform:translate(-50%,calc(-50% + 8px));}to {opacity:1;transform:translate(-50%,-50%);}}
+@media(max-width:650px) {#round-finish-card {padding:18px 14px;}.finish-score-grid table {font-size:10px;}.finish-score-grid th:first-child {width:33px;}}
+@media(prefers-reduced-motion:reduce) {#round-finish-card {animation:none;}}
+#course-scorecard {width:620px;max-width:calc(100vw - 32px);max-height:88vh;box-sizing:border-box;border:0;border-radius:16px;background:#edf1dc;color:#263b24;}
+#course-scorecard h2 {margin-bottom:8px;}
+.round-summary {margin:0 0 18px;font-size:14px;}
+.scorecard-scroll {overflow:auto;max-height:56vh;}
+#course-scorecard table {width:100%;border-collapse:collapse;font-size:14px;text-align:left;}
+#course-scorecard th {position:sticky;top:0;background:#edf1dc;padding:9px 5px;}
+#course-scorecard td {padding:6px 5px;border-top:1px solid #263b2417;}
+#course-scorecard tr.current-hole {background:#cadbb7;}
+#course-scorecard td button {border:0;border-radius:6px;min-width:32px;padding:6px;background:#263b2410;color:inherit;font:inherit;cursor:pointer;}
+#course-scorecard form {margin-top:18px;display:flex;justify-content:space-between;gap:12px;}
+#course-scorecard .pause-button {min-height:40px;font-size:16px;}

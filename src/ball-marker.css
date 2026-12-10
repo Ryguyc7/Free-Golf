@@ -1,0 +1,6 @@
+.ball-marker { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; will-change: transform; z-index: 3; }
+.ball-marker[hidden] { display: none; }
+.ball-marker-distance { color: #fff9e9; font: 600 12px var(--game-font); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px #0006; }
+.ball-marker-pointer { display: block; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 10px solid #ffe1a3; filter: drop-shadow(0 1px 2px #172014b8); }
+.current-hole-marker .ball-marker-distance { font-size: 14px; }
+.current-hole-marker .ball-marker-pointer { border-left-width: 10px; border-right-width: 10px; border-top: 14px solid #eb5945; }

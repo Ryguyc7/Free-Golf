@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-loading>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#327643">
+  <meta name="description" content="A simple first-person golf driving range.">
+  <link rel="preload" href="/fonts/dynapuff.ttf" as="font" type="font/ttf" crossorigin>
+  <title>Free Golf</title>
+  <style>
+    @font-face { font-family: 'DynaPuff'; src: url('/fonts/dynapuff.ttf') format('truetype'); font-style: normal; font-weight: 400 700; font-display: swap; }
+    html[data-loading], html[data-loading] body { margin: 0; overflow: hidden; background: #000; }
+    html[data-loading] body > :not(#loading-screen):not(#game):not(#free-golf-game-frame):not(script):not(vite-error-overlay) { visibility: hidden !important; }
+    #loading-screen { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 20px; background: #000; color: #fff; font: 600 18px/1.5 'DynaPuff', 'Arial Rounded MT Bold', sans-serif; opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility .22s; }
+    html[data-loading] #loading-screen { opacity: 1; visibility: visible; transition: none; }
+    #loading-screen p { margin: 0; max-width: 320px; padding: 0 20px; text-align: center; }
+    .loading-spinner { box-sizing: border-box; width: 42px; height: 42px; border: 4px solid #ffffff30; border-top-color: #fff; border-radius: 50%; animation: loading-spin .85s linear infinite; will-change: transform; }
+    #loading-retry { border: 0; border-radius: 10px; padding: 11px 26px; background: #222; color: #fff; font: inherit; cursor: pointer; }
+    #loading-retry[hidden] { display: none; }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } #loading-screen { transition: none; } }
+  </style>
+  <script>
+    // This runs before any game modules or styles arrive, including during a reload.
+    (() => {
+      let generation = 0, pending = false, failed = false;
+      const show = () => {
+        generation++; pending = false; failed = false;
+        document.documentElement.setAttribute('data-loading', '');
+        document.body?.setAttribute('aria-busy', 'true');
+        document.getElementById('loading-screen')?.setAttribute('aria-hidden', 'false');
+        const message = document.getElementById('loading-message');
+        if (message) message.textContent = 'Loading…';
+        const retry = document.getElementById('loading-retry');
+        if (retry) retry.hidden = true;
+      };
+      const fail = () => {
+        if (!document.documentElement.hasAttribute('data-loading') || failed) return;
+        failed = true;
+        const message = document.getElementById('loading-message');
+        if (message) message.textContent = document.getElementById('error')?.textContent || 'Couldn’t load the game. Please try again.';
+        const retry = document.getElementById('loading-retry');
+        if (retry) retry.hidden = false;
+      };
+      const ready = () => {
+        if (pending || failed) return;
+        pending = true;
+        const current = generation;
+        const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+        Promise.all([loaded, document.fonts?.ready]).then(() => {
+          // Present the rendered canvas before revealing the page.
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (current !== generation || failed) return;
+            document.documentElement.removeAttribute('data-loading');
+            document.body.setAttribute('aria-busy', 'false');
+            document.getElementById('loading-screen').setAttribute('aria-hidden', 'true');
+          }));
+        }).catch(fail);
+      };
+      const progress = text => {
+        if (failed || !document.documentElement.hasAttribute('data-loading')) return;
+        const message = document.getElementById('loading-message');
+        if (message) message.textContent = text;
+      };
+      window.golfLoading = { show, ready, progress, fail };
+      window.addEventListener('error', event => {
+        if (event instanceof ErrorEvent || event.target?.matches?.('script, link[rel="stylesheet"]')) fail();
+      }, true);
+      window.addEventListener('unhandledrejection', fail);
+    })();
+  </script>
+</head>
+<body aria-busy="true">
+  <div id="loading-screen" role="status" aria-live="polite">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <p id="loading-message">Loading…</p>
+    <button id="loading-retry" type="button" hidden onclick="location.reload()">Reload</button>
+  </div>
+  <canvas id="game" aria-label="First-person golf driving range"></canvas>
+  <output id="fps-counter" aria-label="Frames per second">— FPS</output>
+  <div id="hud" class="game-hud">
+    <div class="menu-shortcut">[ESC] MENU</div>
+    <div class="compass" aria-label="Compass"><div class="compass-window"><div id="compass-track" class="compass-track" aria-hidden="true"></div></div><i class="compass-needle"></i><span id="compass-bearing">N</span></div>
+    <section class="club-picker" aria-label="Golf clubs">
+      <button id="club-name" type="button" title="Options" aria-label="Change golf club">Driver</button>
+      <small id="face-angle" class="face-note" hidden>Square</small>
+      <div id="club-slots" class="club-slots"></div>
+    </section>
+    <div class="swing-meter" aria-label="Club speed"><i id="swing-meter-fill"></i><span>SWING</span><b id="club-speed">0.0</b></div>
+    <section class="view-controls" aria-label="View controls">
+      <button id="slope-toggle" type="button" aria-label="Toggle ground slope view (G)" aria-pressed="false" title="Slope view · G · Local grid with downhill-moving dots"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M3 35c8-2 14-7 20-12 5-4 9-4 13 0 4 4 6 8 9 12a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3Z"/><path d="M29 25V5a2 2 0 0 1 3-1l12 5a2 2 0 0 1 0 4l-11 5v7Z"/><path d="m5 30 3-2m4-3 3-2m4-3 3-2" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg><span>SLOPE</span><kbd>G</kbd></button>
+      <button id="rangefinder-toggle" type="button" aria-label="Launch or return rangefinder drone (V)" aria-pressed="false" title="Rangefinder drone · V · Fly with WASD, Q/E for height, scroll to zoom"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="m12 12 24 12m0-12L12 24" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M18 16q6-4 12 0l5 8-5 5H18l-5-5Z"/><g fill="none" stroke="currentColor" stroke-width="3.5"><ellipse cx="10" cy="10" rx="8" ry="5"/><ellipse cx="38" cy="10" rx="8" ry="5"/><ellipse cx="10" cy="27" rx="8" ry="5"/><ellipse cx="38" cy="27" rx="8" ry="5"/></g><path fill-rule="evenodd" d="M30 33a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-3 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"/></svg><span>RANGE</span><kbd>V</kbd></button>
+    </section>
+    <section class="shot-corner" aria-label="Wind and shot statistics">
+      <div class="wind" role="img" aria-label="Wind">
+        <div class="wind-speed"><span id="wind-value">6</span><small>mph</small></div>
+        <svg class="wind-tile" viewBox="0 0 136 88" aria-hidden="true">
+          <path d="M18 72 107 79 119 70 30 63Z" fill="#183c14" opacity=".25"/>
+          <path d="M17.5 64.3 105.5 71.3 105.5 79.3 17.5 72.3Z" fill="#679b27"/>
+          <path d="M105.5 71.3 118.5 31.7 118.5 39.7 105.5 79.3Z" fill="#517d21"/>
+          <path d="M30.5 24.7 118.5 31.7 105.5 71.3 17.5 64.3Z" fill="#9bd43b"/>
+          <path d="M30.5 24.7 118.5 31.7 117.7 34.2 29.7 27.2Z" fill="#b6e650"/>
+          <g id="wind-arrow">
+            <path id="wind-arrow-shadow" fill="#4c7925" opacity=".35"/>
+            <g id="wind-arrow-sides"></g>
+            <path id="wind-arrow-top" fill="#f7a65e" stroke="#ffbc7a" stroke-width=".7" stroke-linejoin="round"/>
+          </g>
+        </svg>
+        <span class="wind-label">Wind</span>
+      </div>
+
+      <div class="shot-stats" aria-label="Shot statistics"><span class="shot-line">SHOT <b id="shot-number">0</b></span><span class="par-line">PAR —</span><svg class="hole-flag" viewBox="0 0 36 42" aria-hidden="true"><path d="M7 39V3m0 0c10-8 17 8 27 0v18C23 29 17 13 7 21" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 4c10-7 17 8 25 0v16C23 27 17 13 8 21z" fill="currentColor"/></svg><strong id="distance">0.0 m</strong><small id="shot-shape"></small></div>
+    </section>
+    <div id="swing-hint">HOLD LMB TO SWING</div>
+    <div id="toast" role="status"></div>
+  </div>
+  <div id="menu" class="overlay">
+    <section class="menu-panel" aria-label="Main menu">
+      <h1 class="golf-logo" aria-label="Free Golf">
+        <svg viewBox="45 285 1140 760" aria-hidden="true" focusable="false"><image href="/images/free-golf-logo.png" width="1254" height="1254"/></svg>
+      </h1>
+      <button id="play" class="menu-button play-button">
+        <svg viewBox="230 200 480 520" overflow="hidden" aria-hidden="true" focusable="false"><image href="/images/puffy-ui-icons.png" width="1774" height="887"/></svg>
+        <span id="play-label">PLAY</span>
+      </button>
+      <button id="menu-options" class="menu-button">
+        <svg viewBox="1008 172 545 570" overflow="hidden" aria-hidden="true" focusable="false"><image href="/images/puffy-ui-icons.png" width="1774" height="887"/></svg>
+        Options
+      </button>
+    </section>
+  </div>
+  <section id="pause-menu" role="dialog" aria-label="Pause menu" aria-modal="true" aria-hidden="true" inert>
+    <div class="pause-panel">
+      <div id="pause-main" class="pause-main">
+      <h2>Paused</h2>
+      <button id="pause-resume" class="pause-button" type="button">Resume</button>
+      <div class="shot-retries" role="group" aria-label="Free shot retries">
+        <button id="retry-breakfast" class="pause-button" type="button" disabled>Breakfast ball</button>
+        <button id="retry-mulligan" class="pause-button" type="button" disabled>Mulligan</button>
+        <p id="retry-info">One breakfast ball on the opening tee. One mulligan per round.</p>
+      </div>
+      <button id="pause-customize" class="pause-button" type="button">Customize golfer</button>
+      <button id="pause-options" class="pause-button" type="button">Options</button>
+      <button id="fullscreen-toggle" class="pause-button" type="button" aria-label="Enter fullscreen" aria-pressed="false" title="Enter fullscreen">Fullscreen</button>
+      <button id="pause-course" class="pause-button" type="button">18 Hole Course</button>
+      <button id="pause-scorecard" class="pause-button" type="button" hidden>Scorecard</button>
+      <button id="pause-admin" class="pause-button" type="button">Admin</button>
+      <button id="pause-home" class="pause-home" type="button">Return to tee</button>
+      </div>
+    </div>
+  </section>
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Options</h2>
+      <details id="achievements"><summary>Achievements <span id="achievement-count">0 / 8</span></summary><ul id="achievement-list" aria-label="Golf achievements"></ul></details>
+      <details class="option-section">
+        <summary>Graphics</summary>
+        <div class="option-section-content">
+          <label>Visual preset<select id="visual-preset" aria-label="Visual preset"></select></label>
+          <label>Render distance <output id="render-distance-output">750 m</output><input id="render-distance" type="range" min="100" max="1500" value="750" step="50"></label>
+          <label class="checkbox"><input id="trace" type="checkbox" checked> Ball trail</label>
+        </div>
+      </details>
+      <details class="option-section">
+        <summary>Course &amp; practice</summary>
+        <div class="option-section-content">
+          <label>Map<select id="course-map" aria-label="Map"></select></label>
+          <label class="checkbox"><input id="play-with-carts" type="checkbox" checked> Play with carts</label>
+          <label>Club<select id="club-select" aria-label="Golf club"></select></label>
+          <label>Hole<select id="hole-select" aria-label="Target hole"></select></label>
+          <label class="checkbox"><input id="ball-tee" type="checkbox"> Ball on tee</label>
+          <button id="practice-putt" type="button" class="menu-button">Practice putt</button>
+      <button id="practice-bunker" type="button" class="menu-button">Practice bunker · B</button>
+        </div>
+      </details>
+      <details class="option-section">
+        <summary>Time of day</summary>
+        <div class="option-section-content">
+          <label class="checkbox"><input id="day-night-cycle" type="checkbox" checked> Day–night cycle</label>
+          <label>Time <output id="time-of-day-output">16:42</output><input id="time-of-day" type="range" min="0" max="24" step="0.05" value="16.7" aria-label="Time of day"></label>
+        </div>
+      </details>
+      <details class="option-section">
+        <summary>Wind</summary>
+        <div class="option-section-content">
+          <label>Wind <output id="wind-strength-output">10 km/h</output><input id="wind-strength" type="range" min="0" max="36" value="10" step="1"></label>
+          <label>Wind direction <output id="wind-direction-output">ESE</output><input id="wind-direction" type="range" min="0" max="360" value="115" step="5"></label>
+        </div>
+      </details>
+      <details class="option-section">
+        <summary>Weather</summary>
+        <div class="option-section-content">
+          <label>Weather<select id="weather-type" aria-label="Weather type"></select></label>
+          <label class="checkbox"><input id="weather-cycle" type="checkbox" checked> Changing weather</label>
+          <p class="weather-note">Rain softens bounces and slows rolling. Storms bring stronger, shifting gusts.</p>
+        </div>
+      </details>
+      <details class="option-section">
+        <summary>Controls</summary>
+        <div class="option-section-content">
+          <label>Mouse sensitivity <output id="sensitivity-output">1.0</output><input id="sensitivity" type="range" min="0.3" max="2" value="1" step="0.1"></label>
+          <label>Hit strength <output id="strength-output">1.0</output><input id="strength" type="range" min="0.4" max="1.8" value="1" step="0.1"></label>
+          <div class="controls"><span>1–6 / [ ] <b>Change club</b></span><span>WASD <b>Walk</b></span><span>Shift <b>Run</b></span><span>Space <b>Jump</b></span><span>LMB + ← → <b>Swing</b></span><span>LMB + ↑ ↓ <b>Tilt club</b></span><span>Q / E <b>Close / open face</b></span><span>Wheel <b>Change club</b></span><span>Hold RMB <b>Look around / release to return</b></span><span>Alt + LMB + ↑ ↓ <b>Height (Y)</b></span><span>X <b>Square face</b></span><span>R <b>Reset</b></span><span>P <b>Practice putt</b></span><span>N <b>Next hole</b></span><span>F <b>Follow ball</b></span><span>Esc <b>Pause</b></span></div>
+        </div>
+      </details>
+      <button class="menu-button play-button">Done</button>
+      <p class="asset-credit">Flag by <a href="https://sketchfab.com/3d-models/low-poly-golf-flag-animated-a6ebddcfff9a4c8a912551530ebfdb45" target="_blank" rel="noopener noreferrer">prorookie123</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+      <p class="asset-credit">Trees by <a href="https://sketchfab.com/3d-models/low-poly-trees-51cae4a194344e8bbfbd0a4cff205f76" target="_blank" rel="noopener noreferrer">Aditya Graphical</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+      <p class="asset-credit">Golf cart by <a href="https://sketchfab.com/3d-models/low-poly-golfcart-5233072cb81145b99a06eaa94eafdd2e" target="_blank" rel="noopener noreferrer">apolodz</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+    </form>
+  </dialog>
+  <div id="error" hidden role="alert"></div>
+  <script type="module" src="/src/game-entry.js"></script>
+</body>
+</html>

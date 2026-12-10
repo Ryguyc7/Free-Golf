@@ -1,0 +1,7 @@
+.cart-interact { position:absolute; left:50%; bottom:130px; transform:translateX(-50%); }
+.cart-driving-hud { position:absolute; bottom:24px; left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:9px; text-shadow:0 2px 4px #0009; white-space:nowrap; }
+.cart-driving-hud strong { font-size:26px; }
+.cart-driving-hud span { font-size:12px; background:#172014b8; border-radius:12px; padding:11px 17px; }
+.cart-interact[hidden],.cart-driving-hud[hidden] { display:none; }
+body.cart-driving .club-picker,body.cart-driving .swing-meter,body.cart-driving #swing-hint,body.cart-driving #hud .view-controls { display:none; }
+@media(max-width:600px){ .cart-driving-hud span{font-size:10px;padding:10px;} }

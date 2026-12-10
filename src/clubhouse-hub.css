@@ -1,0 +1,35 @@
+#menu { display:none !important; }
+#clubhouse-hud { position:fixed;inset:0;pointer-events:none;z-index:4;color:#fff6df;font-family:var(--game-font); }
+#clubhouse-hud[hidden],#clubhouse-hud [hidden] { display:none !important; }
+.hub-shortcuts { position:absolute;right:22px;top:20px;display:flex;gap:8px;pointer-events:auto; }
+.hub-shortcuts button { border:0;border-radius:10px;background:#243a2bd9;color:#fff6df;padding:11px 17px;font-size:14px;box-shadow:0 3px 0 #10221635; }
+.hub-shortcuts button:hover { background:#526e43; }
+.mouse-captured .hub-shortcuts { display:none; }
+.hub-reticle { position:absolute;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#fff6dfb3;box-shadow:0 1px 3px #13231980; }
+.has-target .hub-reticle { background:#f4e2a3;box-shadow:0 0 0 4px #f4e2a326; }
+.hub-interact { position:absolute;top:calc(50% + 24px);left:50%;transform:translateX(-50%);margin:0;padding:9px 16px;border-radius:10px;background:#223825dc;font-size:14px;white-space:nowrap; }
+.customizing .hub-reticle,.customizing .hub-interact { display:none; }
+.hub-walk-hint { position:absolute;bottom:19px;left:50%;transform:translateX(-50%);margin:0;background:#223825bb;padding:10px 18px;border-radius:12px;font-size:12px;white-space:nowrap; }
+.wardrobe-panel { position:absolute;right:22px;top:90px;bottom:80px;width:330px;max-height:660px;overflow:auto;pointer-events:auto;background:#23392ded;border:1px solid #c3d1a440;border-radius:20px;padding:22px;box-shadow:0 12px 60px #10281945;backdrop-filter:blur(12px); }
+.wardrobe-panel header { display:flex;align-items:center;justify-content:space-between;margin-bottom:18px; }
+.wardrobe-panel h2 { margin:0;font-size:25px; }
+.wardrobe-panel header button { border:0;background:#ffffff12;border-radius:50%;width:32px;height:32px;color:inherit;font-size:22px; }
+.wardrobe-panel nav { display:flex;gap:5px;padding-bottom:20px; }
+.wardrobe-panel nav button { flex:1;border:0;background:#ffffff0b;color:#e1e9d1;border-radius:8px;padding:9px 5px;font-size:12px; }
+.wardrobe-panel nav button[aria-pressed=true] { color:#263b2e;background:#dddeb2; }
+.wardrobe-choices { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }
+.style-option { border:2px solid transparent;border-radius:13px;color:#152b22;background:#f2e5bf;padding:12px 8px 10px;display:grid;place-items:center;gap:5px;min-height:88px; }
+.style-option[aria-pressed=true] { border-color:#a9d887;box-shadow:0 0 0 2px #a9d88744; }
+.style-option:hover { background:#ffedc0; }
+.style-option svg { width:82px;height:48px; }
+.style-option span { font-size:12px;color:#354a35; }
+.style-option i { width:35px;height:35px;background:var(--swatch);border-radius:50%;box-shadow:inset -4px -5px 0 #0001; }
+.choice-label { grid-column:1/-1;margin:9px 0 0;font-size:13px;color:#dbdfbf; }
+.cap-option { grid-column:1/-1;border:0;border-radius:9px;color:inherit;background:#ffffff17;padding:12px; }
+.cap-option[aria-pressed=true] { background:#657a4e; }
+.wardrobe-panel footer { margin:20px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:7px; }
+.wardrobe-panel footer button { border:0;border-radius:9px;background:#ffffff15;color:inherit;width:40px;height:36px;font-size:24px; }
+.wardrobe-save { font-size:10px;opacity:.75; }
+.wardrobe-done { border:0;border-radius:10px;background:#d7d9a8;color:#23392d;padding:12px;width:100%;font-size:15px; }
+.customizing .hub-walk-hint { display:none; }
+@media(max-width:720px) { .wardrobe-panel { right:12px;width:280px;padding:16px;top:78px;bottom:25px; }.hub-shortcuts { right:12px;top:12px; }.hub-shortcuts button{padding:10px 12px;font-size:12px;}.hub-walk-hint{font-size:10px;padding:9px 12px;} }

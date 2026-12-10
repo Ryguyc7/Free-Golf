@@ -1,0 +1,13 @@
+#slope-toggle { position: absolute; top: auto; bottom: 134px; left: 18px; display: flex; align-items: center; gap: 9px; min-width: 152px; min-height: 52px; padding: 10px 13px; border: 0; border-radius: 10px; background: #17201485; color: #fff; font: 600 14px var(--game-font); pointer-events: auto; text-shadow: none; }
+#slope-toggle svg { width: 36px; height: 30px; flex: none; fill: currentColor; stroke: none; stroke-linejoin: round; }
+#slope-toggle kbd { font: inherit; opacity: .55; margin-left: 4px; }
+#slope-toggle:hover { background: #172014c4; }
+#slope-toggle[aria-pressed=true] { background: #23311fe8; color: #ffe06a; }
+#slope-meter { position: absolute; bottom: 72px; left: 184px; width: 230px; max-width: calc(100vw - 210px); padding: 10px 11px 9px; border-radius: 9px; background: #172014c4; color: #fff; font: 500 10px var(--game-font); text-shadow: none; pointer-events: none; }
+#slope-meter[hidden] { display: none; }
+.slope-meter-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+.slope-meter-heading>span:first-child { opacity: .65; font-size: 9px; }
+.slope-reading { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slope-meter-hint { font-size: 9px; opacity: .65; }
+@media(max-width:640px) { #slope-meter { width: 212px; padding: 8px 9px; } }
+@media(max-height:540px) { #slope-toggle { bottom:72px; } #slope-meter { bottom:134px; left:18px; max-width:calc(100vw - 36px); } }

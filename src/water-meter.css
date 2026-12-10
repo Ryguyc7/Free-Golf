@@ -1,0 +1,8 @@
+.water-meter { position: absolute; left: 50%; bottom: 115px; width: 64px; height: 64px; transform: translateX(-50%); color: #91ecf3; border-radius: 50%; background: #12262dc2; pointer-events: none; }
+.water-meter[hidden] { display: none; }
+.water-meter svg { display: block; width: 100%; height: 100%; }
+.water-meter circle { fill: none; stroke-width: 5; }
+.water-meter-track { stroke: #ffffff26; }
+.water-meter-fill { stroke: currentColor; stroke-linecap: round; stroke-dasharray: 100; transform: rotate(-90deg); transform-origin: center; }
+.water-meter-drop { fill: currentColor; }
+.water-meter-low { color: #ff987e; }

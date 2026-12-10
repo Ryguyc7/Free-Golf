@@ -1,0 +1,33 @@
+#hud .shot-corner,
+#hud .view-controls {
+  position: absolute;
+  right: max(12px,env(safe-area-inset-right));
+  width: 156px;
+  display: grid;
+  gap: 10px;
+}
+#hud .shot-corner { bottom: max(12px,env(safe-area-inset-bottom)); }
+#hud .view-controls { top: max(18px,env(safe-area-inset-top)); }
+#hud .view-controls > #slope-toggle,
+#hud .view-controls > #rangefinder-toggle {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  min-width: 0;
+}
+#hud .shot-corner > .wind {
+  position: relative;
+  inset: auto;
+  width: 100%;
+}
+#hud .shot-corner > .shot-stats {
+  position: relative;
+  inset: auto;
+  width: 100%;
+}
+body.rangefinder-open #hud .shot-corner { bottom: 88px; }
+@media(max-width:640px) {
+  #hud .shot-corner,
+  #hud .view-controls { width: 140px; }
+  #hud .view-controls { top: 82px; }
+}

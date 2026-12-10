@@ -1,0 +1,117 @@
+@font-face { font-family: 'DynaPuff'; src: url('/fonts/dynapuff.ttf') format('truetype'); font-style: normal; font-weight: 400 700; font-display: swap; }
+
+/* HUD styling follows the supplied in-game references. */
+#fps-counter { position: fixed; top: 12px; left: 14px; z-index: 5; padding: 5px 8px; border-radius: 6px; color: #fff; background: #17201480; font: 600 12px var(--game-font); font-variant-numeric: tabular-nums; pointer-events: none; }
+#hud { font-family: var(--game-font); font-weight: 600; text-shadow: 0 2px 3px #17201566; }
+.game-interact { padding:12px 18px; border:0; border-radius:10px; background:#172014c9; color:#fff; pointer-events:auto; font:700 15px var(--game-font); text-shadow:none; box-shadow:none; white-space:nowrap; }
+.game-interact:hover { background:#172014ed; }
+.game-interact:focus-visible { outline:2px solid #f4d491; outline-offset:3px; }
+body.menu-open #hud { visibility: hidden; }
+.compass { position: absolute; top: 18px; left: 50%; transform: translateX(-50%) scale(1.5); transform-origin: center top; width: 240px; height: 69px; text-align: center; }
+.compass-window { overflow: hidden; width: 240px; height: 31px; mask-image: linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent); }
+.compass-track { display: flex; width: max-content; will-change: transform; }
+.compass-track span { width: 48px; flex: 0 0 48px; height: 30px; font-size: 12px; padding-top: 1px; position: relative; }
+.compass-track span::after { content: ''; position: absolute; left: 24px; top: 20px; width: 1px; height: 8px; background: #fff; box-shadow: 16px 3px #ffffff70,32px 3px #ffffff70; }
+.compass-needle { position: absolute; left: calc(50% - 4px); top: 14px; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #eea254; }
+#compass-bearing { position:absolute; top:53px; left:50%; transform:translateX(-50%); font-size: 12px; opacity: .85; }
+.compass-targets { position:absolute; top:0; left:50%; width:240px; height:52px; transform:translateX(-50%); pointer-events:none; }
+.compass-target { position:absolute; left:0; width:0; height:0; filter:drop-shadow(0 1px 1px #172014b8); }
+.compass-target[hidden] { display:none; }
+.compass-target-ball { top:32px; color:#ffe1a3; }
+.compass-target-hole { top:43px; color:#eb5945; }
+.compass-target-arrow { position:absolute; left:-5px; top:0; width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:7px solid currentColor; }
+.compass-target[data-edge="left"] .compass-target-arrow { transform:rotate(90deg); }
+.compass-target[data-edge="right"] .compass-target-arrow { transform:rotate(-90deg); }
+.compass-target-symbol { position:absolute; left:-15px; top:0; width:6px; height:6px; }
+.compass-target-ball .compass-target-symbol { border-radius:50%; background:#fff9e9; box-shadow:inset -1px -1px #c9b98f; }
+.compass-target-hole .compass-target-symbol { height:8px; border-left:1.5px solid #fff9e9; }
+.compass-target-hole .compass-target-symbol::after { content:''; position:absolute; top:0; left:0; width:6px; height:4px; background:currentColor; clip-path:polygon(0 0,100% 20%,100% 100%,0 80%); }
+.wind { position: absolute; top: 35px; right: 23px; width: 76px; display: grid; gap: 3px; justify-items: center; font-size: 14px; }
+.wind svg { width: 70px; height: 34px; filter: drop-shadow(0 2px 1px #0004); transform: rotate(-8deg); }
+.club-picker { --club-card-height: clamp(42px,9vh,72px); position: absolute; top: 50%; left: 18px; transform: translateY(-50%); width: 150px; text-align: center; }
+.menu-shortcut { position: absolute; top: 48px; left: 14px; font: 700 15px var(--game-font); letter-spacing: .3px; white-space: nowrap; }
+#hud #club-name { padding: 0; margin: 0 0 5px; color: #fff; background: transparent; border: 0; font: 700 19px var(--game-font); text-shadow: inherit; pointer-events: auto; }
+#hud #club-name:hover { color: #f4d491; }
+.face-note { display: block; margin: -2px 0 5px; font: 500 11px var(--game-font); opacity: .65; }
+.face-note[hidden] { display: none; }
+.club-slots { --slot-gap: 6px; --selected-slot: 0; position: relative; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--slot-gap); }
+.club-slots button { position: relative; display: grid; grid-template-columns: 62px minmax(0,1fr); align-items: center; width: 100%; height: var(--club-card-height); min-width: 0; padding: 5px 8px; border: 0; border-radius: 16px; background: #17201466; color: #ffffffe0; pointer-events: auto; transition: background .15s; }
+.club-slots button.selected { background: #172014c4; color: #fff; }
+.club-slots button:hover { color: #fff; background: #172014a6; }
+.club-slots img { display: block; width: 100%; height: calc(var(--club-card-height) - 10px); min-height: 0; object-fit: contain; filter: drop-shadow(0 2px 2px #0008); opacity: .85; }
+.club-slots button.selected img { opacity: 1; }
+.club-slot-number { position: absolute; top: 7px; left: 10px; font: 600 11px var(--game-font); opacity: .65; }
+.club-slot-name { font: 700 13px var(--game-font); white-space: nowrap; text-align: left; }
+.club-variant-name { display:block; margin-top:4px; font:500 9px var(--game-font); opacity:.7; white-space:normal; }
+.club-slot-bonus { white-space: normal; line-height: 1.1; }
+.club-unlock-badge { display: block; margin-top: 4px; color: #f4d491; font: 600 8px var(--game-font); text-transform: uppercase; letter-spacing: .4px; }
+.club-slots button:disabled { opacity: .45; cursor: default; }
+.club-selection { position: absolute; inset: 0 auto auto 0; width: 100%; height: var(--club-card-height); border: 2px solid #f4d491; border-radius: 16px; box-shadow: 0 0 8px #f4d49126; transform: translateY(calc(var(--selected-slot) * (100% + var(--slot-gap)))); transition: transform .16s ease-out; z-index: 2; pointer-events: none; }
+.swing-meter { position: absolute; width: min(720px,calc(100vw - 48px)); height: 38px; bottom: 18px; left: 50%; transform: translateX(-50%); background: #172014b8; border: 0; border-radius: 999px; overflow: hidden; font: 700 12px var(--game-font); letter-spacing: .5px; text-shadow: 0 1px 2px #0008; }
+.swing-meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: #d8a45e; }
+.swing-meter span,.swing-meter b { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; }
+.swing-meter span { left: 12px; }
+.swing-meter b { right: 12px; font-weight: 400; }
+#hud .shot-stats { right: 24px; bottom: 66px; width: 156px; padding: 12px 44px 12px 14px; gap: 3px; background: #11170cc4; border-radius: 18px; text-align: left; text-shadow: none; }
+#hud .shot-line { font-size: 20px; white-space: nowrap; line-height: 1.1; }
+#hud .shot-line b { font-weight: 400; }
+#hud .par-line { font-size: 14px; opacity: .6; letter-spacing: .5px; }
+#hud .shot-stats strong { font: 700 14px var(--game-font); opacity: .8; margin-top: 5px; white-space: nowrap; }
+#hud .shot-stats small { font: 600 11px var(--game-font); opacity: .6; margin-top: 3px; text-transform: uppercase; }
+.hole-flag { position: absolute; top: 12px; right: 12px; width: 28px; height: 34px; opacity: .9; }
+#hud #swing-hint { bottom: 66px; font-family: var(--game-font); font-weight: 700; font-size: 14px; letter-spacing: .8px; opacity: .9; }
+#hud #toast { top: auto; bottom: 94px; padding: 0; border-radius: 0; background: transparent; font-family: var(--game-font); font-size: 15px; letter-spacing: .8px; text-transform: uppercase; }
+
+#menu.overlay { display: block; padding: 0; background: linear-gradient(90deg,#1d201612,transparent 50%); }
+#menu.overlay[hidden] { display: none; }
+#menu .menu-panel { position: absolute; left: var(--board-menu-x,27%); top: var(--board-menu-y,46%); width: 380px; transform: translate(-50%,-50%) scale(var(--board-menu-scale,1)); transform-origin: center; }
+#menu h1.golf-logo { display: block; width: 100%; margin: 0 auto 24px; font-size: 0; line-height: 0; -webkit-text-stroke: 0; filter: drop-shadow(0 5px 5px #12231540); }
+.golf-logo svg { display: block; width: 100%; height: auto; overflow: hidden; }
+#menu .menu-button { width: 260px; max-width: 100%; margin-left: auto; margin-right: auto; min-height: 56px; justify-content: center; gap: 12px; padding: 12px 20px; border: 0; border-radius: 10px; color: #fff; background: #172014b8; box-shadow: none; font: 700 25px var(--game-font); text-transform: uppercase; text-shadow: none; }
+#menu .menu-button+.menu-button { margin-top: 9px; }
+#menu .menu-button:hover { background: #172014d9; transform: none; filter: none; }
+#menu .menu-button:active { background: #172014ed; transform: none; box-shadow: none; }
+#menu .menu-button svg { width: 24px; height: 24px; }
+#settings { width: 660px; max-width: calc(100vw - 32px); padding: clamp(22px,4vw,36px); color: #fff; background: #1c2319f5; border: 2px solid #ffffff30; border-radius: 26px; max-height: calc(100svh - 32px); overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #d8a45e #151d13; color-scheme: dark; }
+#settings::-webkit-scrollbar { width: 12px; }
+#settings::-webkit-scrollbar-track { background: #151d13; border-radius: 999px; margin-block: 22px; }
+#settings::-webkit-scrollbar-thumb { background: #d8a45e; border: 3px solid #151d13; border-radius: 999px; }
+#settings::-webkit-scrollbar-thumb:hover { background: #f4d491; }
+#settings::-webkit-scrollbar-button { display: none; }
+@supports selector(::-webkit-scrollbar) { #settings { scrollbar-width: auto; scrollbar-color: auto; } }
+#settings::backdrop { background: #0b130c66; }
+#settings h2 { font: 700 30px var(--game-font); text-transform: uppercase; letter-spacing: 1px; }
+#settings #club-select,#settings #hole-select,#settings #visual-preset,#settings #course-map { display: block; width: 100%; margin-top: 12px; padding: 11px 35px 11px 13px; color: #fff; background-color: #30382d; border: 1px solid #ffffff40; border-radius: 14px; font: 500 14px var(--game-font); }
+#settings option { background: #30382d; color: #fff; }
+#settings .menu-button { color: #fff; background: #ffffff12; border: 1px solid #ffffff50; border-radius: 20px; text-shadow: 0 2px 2px #0003; box-shadow: 0 3px 0 #0003; font: 700 20px var(--game-font); text-transform: uppercase; }
+#settings input[type=range],#settings input[type=checkbox] { accent-color: #d8a45e; }
+#settings .controls { font-size: 11px; line-height: 1.5; }
+#settings #achievements { margin-bottom: 10px; }
+#settings .option-section { margin: 0 0 10px; padding: 12px; border: 1px solid #ffffff30; border-radius: 10px; }
+#settings .option-section > summary { cursor: pointer; font-size: 15px; line-height: 1.4; }
+#settings .option-section[open] > summary { color: #e2d09b; }
+#settings .option-section > summary:focus-visible { outline: 2px solid #d8a45e; outline-offset: 4px; border-radius: 3px; }
+#settings .option-section-content { padding: 2px 2px 4px; }
+#settings .option-section-content > label { margin: 18px 0; }
+#settings .option-section-content > :last-child { margin-bottom: 0; }
+#settings .option-section .controls { padding: 16px 0 4px; }
+#settings form > .menu-button { margin-top: 18px; }
+@media(max-width:640px) {
+  .club-picker { left: 12px; width: 124px; }
+  .club-slots button { grid-template-columns: 48px minmax(0,1fr); padding-left: 5px; padding-right: 5px; }
+  .club-slot-name { font-size: 13px; }
+  .swing-meter { width: calc(100vw - 32px); bottom: 14px; height: 36px; }
+  #hud .shot-stats { right: 17px; top: 132px; bottom: auto; width: 130px; padding-left: 10px; padding-right: 38px; }
+  #hud .shot-line { font-size: 20px; }
+  .hole-flag { right: 8px; width: 24px; }
+  #hud #swing-hint,#hud #toast { font-size: 14px; }
+  .compass { top: 15px; width: 200px; transform: translateX(-50%) scale(1.25); }
+  .compass-window { width: 240px; margin-left: -20px; }
+  .wind { top: 45px; right: 15px; width: 62px; font-size: 12px; }
+  .wind svg { width: 55px; }
+}
+@media(prefers-reduced-motion:reduce) { .club-selection { transition: none; } }
+/* Reserve room for the larger bottom-left controls on shorter displays. */
+@media(max-height:800px) {
+  .club-picker { top:calc(50% - 74px); --club-card-height:clamp(24px,calc((100vh - 330px)/6),64px); }
+}

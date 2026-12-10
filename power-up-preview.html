@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Power-up visuals preview</title>
+<style>
+  body{margin:0;overflow:hidden;background:#668367;font-family:DynaPuff,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:2;--game-font:DynaPuff,sans-serif}
+  .preview-controls{position:fixed;left:18px;top:18px;z-index:3;max-width:680px;padding:16px 18px;border-radius:16px;background:#172014d9;color:white;font-size:13px}
+  .preview-controls p{margin:0 0 12px;opacity:.75}.preview-controls button{margin:3px;padding:9px 12px;border-radius:9px;border:0;background:#43523a;color:white;font:inherit;cursor:pointer}.preview-controls button[aria-pressed=true]{background:#827451}
+  .preview-controls output{display:block;margin-top:10px;color:#e3d4ab;font-size:11px}.preview-controls label{display:inline-block;margin:8px 4px;font-size:11px}
+</style></head><body><div id="hud"></div><section class="preview-controls" aria-label="Power-up preview controls"><p>Choose an item to preview its use animation and visual effect.</p><div id="items"></div><button id="replay">Replay use</button><button id="clear">Clear effect</button><label><input id="paused" type="checkbox"> Pause animation</label><output id="status">Choose an item</output></section>
+<script type="module">
+import * as THREE from 'three';
+import './src/game-ui.css';
+import {createPostProcessing} from './src/post-processing.js';
+import {createPowerUpUseAnimation} from './src/power-up-use.js';
+import {createPowerUpUI} from './src/power-up-ui.js';
+import {PowerUpSlot,POWER_UP_IDS,POWER_UPS} from './src/power-ups.js';
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#a8c6c2');scene.fog=new THREE.Fog('#a8c6c2',18,60);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.025,100);camera.position.set(0,1.5,3);camera.rotation.x=-.08;scene.add(camera);
+scene.add(new THREE.HemisphereLight('#fff2d2','#657b45',2.2));const sun=new THREE.DirectionalLight('#ffe5bb',2.3);sun.position.set(-8,12,5);scene.add(sun);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:'#7c9951',roughness:1}));grass.rotation.x=-Math.PI/2;scene.add(grass);
+for(let i=0;i<20;i++){
+  const x=Math.sin(i*2.4)*(6+i*.35),z=-8-Math.floor(i/3)*3;
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,2.1,7),new THREE.MeshStandardMaterial({color:'#886043',roughness:1}));trunk.position.set(x,1.05,z);scene.add(trunk);
+  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.35,2),new THREE.MeshStandardMaterial({color:i%2?'#657f4e':'#728b51',roughness:1}));crown.position.set(x,2.6,z);scene.add(crown);
+}
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.065,16,10),new THREE.MeshStandardMaterial({color:'#f4edda',roughness:.7}));ball.position.set(0,.065,-1.5);scene.add(ball);
+const post=createPostProcessing(renderer,scene,camera),animation=createPowerUpUseAnimation(camera),slot=new PowerUpSlot();
+const ui=createPowerUpUI(slot,{onUse:()=>{if(slot.id){animation.cancel();animation.play(slot.id);}}});
+let selected=null,previous=performance.now();const status=document.getElementById('status');
+for(const id of POWER_UP_IDS){const button=document.createElement('button');button.textContent=POWER_UPS[id].name;button.dataset.item=id;button.setAttribute('aria-pressed','false');button.addEventListener('click',()=>{
+  selected=id;slot.clear();slot.pick(id);slot.activate();animation.cancel();animation.play(id);document.querySelectorAll('[data-item]').forEach(node=>node.setAttribute('aria-pressed',String(node.dataset.item===id)));
+});document.getElementById('items').append(button);}
+document.getElementById('replay').addEventListener('click',()=>{if(selected){animation.cancel();animation.play(selected);}});
+document.getElementById('clear').addEventListener('click',()=>{selected=null;animation.cancel();slot.clear();document.querySelectorAll('[data-item]').forEach(node=>node.setAttribute('aria-pressed','false'));});
+function frame(now){const dt=Math.min(.05,(now-previous)/1000);previous=now;const paused=document.getElementById('paused').checked;
+  animation.update(dt,{advance:!paused});post.setPowerUpVision(selected);ui.update({canUse:false,using:animation.caption});
+  status.textContent=selected?`${POWER_UPS[selected].name} · ${animation.active?animation.caption:'Effect active'} · ${POWER_UPS[selected].benefit}`:'No effect';post.render(paused?0:dt);requestAnimationFrame(frame);
+}requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);post.resize(innerWidth,innerHeight);});
+</script></body></html>

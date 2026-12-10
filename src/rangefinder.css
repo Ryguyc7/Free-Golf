@@ -1,0 +1,22 @@
+#rangefinder-toggle { position:absolute;top:auto;bottom:72px;left:18px;display:flex;align-items:center;gap:9px;min-width:152px;min-height:52px;padding:10px 13px;border:0;border-radius:10px;background:#17201485;color:#fff;font:600 14px var(--game-font);pointer-events:auto;text-shadow:none; }
+#rangefinder-toggle svg { width:36px;height:30px;flex:none;fill:currentColor;stroke:none;stroke-linecap:round;stroke-linejoin:round; }
+#rangefinder-toggle kbd { font:inherit;opacity:.55;margin-left:4px; }
+#rangefinder-toggle:hover,#rangefinder-toggle[aria-pressed=true] { background:#23311fe8;color:#ffe1a3; }
+#rangefinder-hud { position:absolute;inset:0;pointer-events:none; }
+#rangefinder-hud[hidden] { display:none; }
+.drone-caption { position:absolute;left:50%;top:84px;transform:translateX(-50%);font:600 13px var(--game-font);text-align:center;letter-spacing:1px; }
+.drone-caption span { display:block;margin-top:5px;font-size:9px;opacity:.6;letter-spacing:.7px; }
+.drone-reticle { position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border:1px solid #fff8;border-radius:50%; }
+.drone-reticle::after { content:'';position:absolute;left:11px;top:11px;width:2px;height:2px;background:#fff;border-radius:50%; }
+.drone-controls { position:absolute;left:50%;bottom:25px;transform:translateX(-50%);padding:9px 14px;border-radius:9px;background:#172014b8;font:500 11px var(--game-font);white-space:nowrap; }
+.drone-zoom { position:absolute;right:24px;bottom:24px;display:flex;align-items:center;gap:10px;padding:5px;border-radius:10px;background:#172014b8;pointer-events:auto; }
+.drone-zoom button { width:34px;height:34px;border:0;border-radius:7px;background:#ffffff16;color:#fff;font:600 22px var(--game-font); }
+.drone-zoom output { min-width:38px;text-align:center;font:500 12px var(--game-font);font-variant-numeric:tabular-nums; }
+.hole-range-marker .ball-marker-distance { position:relative;font-size:12px; }
+.hole-range-number { display:grid;place-items:center;width:34px;height:34px;border:2px solid #fff9e9b3;border-radius:50%; }
+.hole-range-distance { position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%); }
+.hole-range-marker.range-target .hole-range-number { color:#ffe1a3;border-color:#ffe1a3; }
+body.rangefinder-open .club-picker,body.rangefinder-open .swing-meter,body.rangefinder-open .shot-stats,body.rangefinder-open #swing-hint,body.rangefinder-open #slope-toggle,body.rangefinder-open #slope-meter,body.rangefinder-open #hud>.ball-marker { display:none; }
+body.rangefinder-open #rangefinder-toggle { top:auto;bottom:72px; }
+@media(max-width:700px) { .drone-controls { bottom:82px;font-size:9px;padding:8px; }.drone-zoom { bottom:18px;right:16px; }.drone-caption { top:105px; } }
+@media(max-height:540px) { #rangefinder-toggle { left:180px; } }

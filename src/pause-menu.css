@@ -1,0 +1,61 @@
+#pause-menu {
+  position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+  background: #0e1b164d; backdrop-filter: blur(3px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .22s ease, visibility 0s linear .22s;
+}
+#pause-menu.is-open {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .22s ease, visibility 0s;
+}
+.pause-panel {
+  width: min(280px,calc(100vw - 48px)); display: grid; gap: 10px; text-align: center;
+  transform: translateY(12px) scale(.98);
+  transition: transform .26s cubic-bezier(.2,.7,.2,1);
+}
+#pause-menu.is-open .pause-panel { transform: translateY(0) scale(1); }
+.pause-panel h2 { margin: 0 0 16px; color: #fff; font: 700 40px var(--game-font); text-shadow: 0 3px 8px #14251c66; }
+.pause-button {
+  min-height: 56px; padding: 12px 20px; border: 0; border-radius: 10px;
+  background: #172014d9; color: #fff; font: 700 22px var(--game-font);
+  transition: background .12s ease;
+}
+.pause-button:hover { background: #263b25ed; }
+.pause-main,#pause-admin-panel { display: grid; gap: 10px; }
+.pause-main[hidden],#pause-admin-panel[hidden] { display: none; }
+.pause-panel.is-admin { width: min(620px,calc(100vw - 48px)); }
+#pause-admin-panel h2 { margin-bottom: 0; }
+.admin-hole-hint { margin: 0 0 8px; color: #fff9; font: 500 16px var(--game-font); }
+.admin-hole-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.admin-hole-button { display: grid; grid-template-columns: 30px minmax(0,1fr); column-gap: 8px; align-items: center; min-height: 72px; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: #172014d9; color: #fff; text-align: left; font: 700 15px var(--game-font); }
+.admin-hole-button b { grid-row: span 2; font-size: 25px; text-align: center; }
+.admin-hole-button span { line-height: 1.15; }
+.admin-hole-button small { align-self: start; color: #fff9; font-size: 11px; }
+.admin-hole-button:hover { background: #263b25ed; }
+.admin-hole-button[aria-current] { border-color: #f3d997; }
+.admin-hole-button:focus-visible { outline: 2px solid #f3d997; outline-offset: 2px; }
+.admin-section-tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.admin-section-tabs button { flex: 1; padding: 10px; border: 0; border-radius: 10px; color: #fff; background: #172014d9; font: 700 17px var(--game-font); }
+.admin-section-tabs button[aria-pressed="true"] { color: #243b2d; background: #e5d7a9; }
+.admin-equipment { display: grid; gap: 12px; text-align: left; }
+.admin-equipment[hidden],#pause-admin-panel section[hidden] { display: none; }
+.admin-equipment fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px; border: 1px solid #ffffff26; border-radius: 12px; background: #172014b8; }
+.admin-equipment legend { color: #f3d997; padding: 0 6px; font: 700 18px var(--game-font); }
+.admin-equipment label { flex: 1 1 200px; display: grid; gap: 6px; color: #fff; font: 500 13px var(--game-font); }
+.admin-equipment select { width: 100%; min-height: 40px; border: 1px solid #ffffff33; border-radius: 8px; padding: 8px; background: #243b2d; color: #fff; font: 500 14px var(--game-font); }
+.admin-equipment-description,.admin-equipment-status { flex: 1 0 100%; margin: 2px 0; color: #fff9; font: 500 12px/1.5 var(--game-font); }
+.admin-equipment-status { color: #f3d997; }
+.admin-equipment-button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 8px; background: #38573d; color: #fff; font: 700 14px var(--game-font); }
+.admin-equipment-button:hover { background: #486d4d; }
+@media(max-width:540px) { .admin-hole-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.pause-panel { max-height: calc(100dvh - 32px); overflow-y: auto; padding: 8px; }
+.shot-retries { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shot-retries .pause-button { min-height: 46px; padding: 8px; font-size: 17px; }
+.shot-retries .pause-button:disabled { opacity: .45; cursor: default; }
+.shot-retries p { grid-column: 1 / -1; margin: 0 0 3px; color: #fff9; font: 500 12px/1.4 var(--game-font); }
+.pause-home { justify-self: center; margin-top: 5px; padding: 9px 14px; border: 0; background: none; color: #ffffffb3; font: 500 14px var(--game-font); }
+.pause-home:hover { color: #fff; }
+@media(prefers-reduced-motion:reduce) {
+  #pause-menu,.pause-panel { transition: none; }
+  .pause-panel { transform: none; }
+}

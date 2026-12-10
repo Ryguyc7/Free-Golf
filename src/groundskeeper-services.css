@@ -1,0 +1,18 @@
+.keeper-services {position:fixed;inset:0;z-index:35;display:grid;place-items:center;padding:24px;background:#0008;color:#fff;font-family:var(--game-font);}
+.keeper-services[hidden] {display:none;}
+.keeper-services-panel {width:min(640px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:25px;border-radius:16px;background:#172014eb;animation:keeper-services-in .2s ease-out;}
+.keeper-services header {position:relative;padding-right:28px;margin-bottom:22px;}
+.keeper-services header small {font-size:10px;letter-spacing:1px;opacity:.55;}
+.keeper-services h2 {margin:8px 0 12px;font-size:27px;}
+.keeper-services header p {font-size:12px;line-height:1.6;color:#ffffff9c;margin:0;}
+.keeper-services-close {position:absolute;right:-8px;top:-8px;border:0;background:none;color:#ffffff8c;font-size:28px;}
+.keeper-services-options {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.keeper-service {display:grid;gap:10px;align-content:start;text-align:left;min-height:122px;padding:18px;border:0;border-radius:12px;background:#ffffff0b;color:#fff;}
+.keeper-service strong {font-size:17px;}
+.keeper-service span {font-size:11px;line-height:1.6;color:#ffffff99;}
+.keeper-service:hover,.keeper-service:focus-visible {background:#ffffff16;}
+.keeper-services-back {width:100%;margin-top:20px;}
+body.keeper-services-open #hud,body.keeper-services-open .keeper-interact {visibility:hidden;}
+@keyframes keeper-services-in {from {opacity:0;transform:translateY(8px);}to {opacity:1;transform:none;}}
+@media(max-width:600px) {.keeper-services-options {grid-template-columns:1fr;}.keeper-service {min-height:92px;}.keeper-services {padding:14px;}}
+@media(prefers-reduced-motion:reduce) {.keeper-services-panel {animation:none;}}
