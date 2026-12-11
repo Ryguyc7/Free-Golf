@@ -2,7 +2,7 @@ import {CatmullRomCurve3,Vector3} from 'three';
 import {titleCameraLayout} from './title-layout.js';
 
 export const TITLE_FLIGHT_SECONDS=12;
-export const TITLE_HOLE=Object.freeze({id:1,x:0,z:72,radius:.16,depth:.38,poleRadius:.018,poleHeight:2.8});
+export const TITLE_HOLE=Object.freeze({id:1,showBadge:false,x:0,z:72,radius:.16,depth:.38,poleRadius:.018,poleHeight:2.8});
 
 // One continuous shot: lift away from the cup, follow the mown fairway,
 // then ease into the same responsive sign framing as the resting menu.

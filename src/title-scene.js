@@ -10,6 +10,7 @@ import {createTitleFlight,TITLE_HOLE,TITLE_FLIGHT_SECONDS} from './title-flight.
 import {createFlagHole} from './flag-hole.js';
 import {createGraphicsSettings} from './graphics-settings.js';
 import {createTitleTerrain,createTitleTreeLayout} from './title-landscape.js';
+import {createTitleFeatures} from './title-features.js';
 import {trackLoadingAssets,yieldLoadingWork} from './loading-work.js';
 import {waitForGpu} from './render-warmup.js';
 import {collectWorldResources,disposeWorldResources} from './world-runtime.js';
@@ -47,6 +48,7 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{},redu
   scene.add(sun,sun.target);
   const terrain=createTitleTerrain();
   const hole=createFlagHole(TITLE_HOLE);scene.add(hole.root);
+  const features=createTitleFeatures(terrain);scene.add(features.root);
   const sign=createTeeTitleSign(scene,terrain);sign.position.set(0,0,-3);sign.rotation.set(0,0,0);
   progress('Growing the forest…');await yieldLoadingWork();
   const trees=createTitleTreeLayout(terrain);
@@ -73,7 +75,7 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{},redu
     const moving=!reducedMotion&&elapsed<TITLE_FLIGHT_SECONDS;
     elapsed+=dt;placeCamera();sky.position.copy(camera.position);
     if(moving){forest.userData.updateFoliage(camera,dt);hole.update(elapsed,{x:1,z:.3,speed:1.8},dt);}
-    sky.userData.update(dt);renderer.render(scene,camera);
+    features.update(dt);sky.userData.update(dt);renderer.render(scene,camera);
   };
   return {scene,camera,resize(w,h){resize(w,h);sky.position.copy(camera.position);forest.userData.updateFoliage(camera,1);},draw,
     destroy(){

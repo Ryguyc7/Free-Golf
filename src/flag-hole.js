@@ -40,7 +40,7 @@ export function createFlagHole(cup = CUP) {
     ctx.fillStyle='#fff8e6';ctx.font=font;ctx.textAlign='center';ctx.fillText(String(cup.id??1),270,210);
     texture.needsUpdate=true;
   },180,cup.id??1);
-  if(cup.id){
+  if(cup.id&&cup.showBadge!==false){
     const badgeCanvas=document.createElement('canvas');badgeCanvas.width=badgeCanvas.height=512;
     const badgeContext=badgeCanvas.getContext('2d');
     const badgeTexture=smoothFlagLabelTexture(new THREE.CanvasTexture(badgeCanvas));
