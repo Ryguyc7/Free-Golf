@@ -17,8 +17,8 @@ export function golfCartPushInput(keys,player,cart){
 }
 
 export class GolfCartPhysics{
-  constructor({terrain,wheels,wheelbase=1.8,waterLevel=null,obstacles=[]}){
-    Object.assign(this,{terrain,wheelbase,waterLevel,obstacles});
+  constructor({terrain,wheels,wheelbase=1.8,waterLevel=null,obstacles=[],waterDamage=false}){
+    Object.assign(this,{terrain,wheelbase,waterLevel,obstacles,waterDamage});
     this.wheels=wheels.map(w=>({...w,contact:true,ground:0,lastGround:null,compression:0,spin:0,spinSpeed:0}));
     this.position={x:0,y:0,z:0};this.reset(0,0,0);
   }
@@ -66,7 +66,7 @@ export class GolfCartPhysics{
     }
     if(driving||manuallyMoving){
       const oldX=p.x,oldZ=p.z;p.x+=this.vx*dt;p.z+=this.vz*dt;
-      if(Number.isFinite(this.waterLevel)&&this.wheels.some(w=>this.terrain.height(p.x+c*w.x+s*w.z,p.z-s*w.x+c*w.z)<this.waterLevel+.20)){
+      if((!driving||!this.waterDamage)&&Number.isFinite(this.waterLevel)&&this.wheels.some(w=>this.terrain.height(p.x+c*w.x+s*w.z,p.z-s*w.x+c*w.z)<this.waterLevel+.20)){
         p.x=oldX;p.z=oldZ;this.vx*=.1;this.vz*=.1;
       }
       this.resolveObstacles();

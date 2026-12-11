@@ -23,6 +23,7 @@ import { createWetGround } from './wet-ground.js';
 import { BallAimRing } from './ball-aim-ring.js';
 import './style.css';
 import './pause-menu.css';
+import {createPauseLayout} from './pause-layout.js';
 import {createPauseEquipment} from './pause-equipment.js';
 import { createGameHud } from './game-ui.js';
 import { GolfAchievements } from './achievements.js';
@@ -103,7 +104,7 @@ import {createResetConfirmation} from './reset-confirmation.js';
 import {multiplayerClient as resetRoomClient} from './multiplayer-client.js';
 import './reset-confirmation.css';
 import {multiplayerClient} from './multiplayer-client.js';
-import {createMultiplayerUI} from './multiplayer-ui.js';
+import {createMultiplayerUI} from './pause-room-panel.js';
 import {createMultiplayerWorld} from './multiplayer-world.js';
 import {RoomEnvironmentTimeline} from './multiplayer-environment.js';
 import {createMultiplayerCarts} from './multiplayer-carts.js';
@@ -452,6 +453,8 @@ const pauseEquipment=createPauseEquipment({root:$('pause-menu'),getState:()=>({
   order:availableClubOrder(),access:clubAccess,equipment:startingClubs,clubId,powerUpSlot,
 })});
 onCleanup(()=>pauseEquipment.destroy());
+const pauseLayout=createPauseLayout({pause:$('pause-menu'),hud:$('hud'),settings:$('settings'),onResume:()=>enterRange()});
+onCleanup(()=>pauseLayout.destroy());
 function setMenu(open){
   if(!open)adminMenu?.close();
   if(open){renderShotRetries();pauseEquipment.refresh();}else pauseEquipment.hideDetails();
@@ -815,12 +818,10 @@ function hit(contact){
   return true;
 }
 function renderShotRetries(){
-  const blocked=ball.inCup||roundPractice;
-  $('retry-breakfast').disabled=blocked||!shotRetries.canUse('breakfast');
-  $('retry-mulligan').disabled=blocked||!shotRetries.canUse('mulligan');
-  $('retry-breakfast').textContent=shotRetries.state.breakfastUsed?'Breakfast used':'Breakfast ball';
-  $('retry-mulligan').textContent=shotRetries.state.mulliganUsed?'Mulligan used':'Mulligan';
-  $('retry-info').textContent='Replay your last shot without a stroke. Breakfast ball: opening tee only. Mulligan: once per round.';
+  const usable=!round&&!ball.inCup&&!roundPractice;
+  pauseLayout.updateRetries({allowed:!multiplayerRoom&&startingClubs.available,scoredRound:!!round,
+    breakfastAvailable:usable&&shotRetries.canUse('breakfast'),mulliganAvailable:usable&&shotRetries.canUse('mulligan'),
+    breakfastUsed:shotRetries.state.breakfastUsed,mulliganUsed:shotRetries.state.mulliganUsed});
 }
 function retryLastShot(kind){
   if(multiplayerWorld?.enabled){toast('Shot retries are unavailable during multiplayer.');return;}
@@ -937,6 +938,7 @@ document.addEventListener('keydown',e=>{
   }
   if(!active)return;
   if(e.code==='KeyR'&&!e.repeat){e.preventDefault();resetConfirmation.open();return;}
+  if((e.code==='KeyB'||e.code==='KeyM')&&!e.repeat&&!multiplayerRoom&&!round){e.preventDefault();retryLastShot(e.code==='KeyB'?'breakfast':'mulligan');return;}
   if(drowningFade.active){e.preventDefault();return;}
   if(waterRecovery.active){e.preventDefault();if(e.code==='Space'&&!e.repeat)waterRecovery.skip();return;}
   if(roundUI?.handleKey(e))return;
@@ -1419,7 +1421,7 @@ function frame(now,{warmup=false,draw=true}={}){
   if(!warmup)animationFrame=requestAnimationFrame(frame);
 }
 multiplayerUI=createMultiplayerUI(multiplayer,{getStyle:()=>playerAvatar.styling.style,
-  onOpen:()=>{setActive(false);setMenu(false);if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>enterRange(),onRestart:()=>resetConfirmation.open(),
+  onOpen:()=>{setActive(false);if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>enterRange(),onRestart:()=>resetConfirmation.open(),
   onNavigate:()=>{const url=new URL(location.href);for(const key of ['mp','hole','holes','nine','admin'])url.searchParams.delete(key);url.searchParams.set('map','island');tabCloseGuard.setEnabled(false);navigate(url.href);}});
 if(multiplayerRoom)multiplayerCarts=createMultiplayerCarts({client:multiplayer,fleet:golfCart,holeIndex:course.holeIndex??0,onError:message=>toast(message),onHorn:()=>{try{soundContext??=new AudioContext();playGolfCartHorn(soundContext);}catch{}}});
 multiplayerWorld=createMultiplayerWorld({client:multiplayer,scene,camera,player,avatar:playerAvatar,clubRigs,course,carts:multiplayerCarts,
@@ -1431,7 +1433,7 @@ multiplayerWorld=createMultiplayerWorld({client:multiplayer,scene,camera,player,
   onNavigate:href=>{tabCloseGuard.setEnabled(false);navigate(href);},onError:message=>toast(message)});
 if(multiplayerRoom)for(const id of ['pause-admin','pause-course','pause-home','retry-breakfast','retry-mulligan'])$(id).hidden=true;
 if(multiplayerRoom){$('course-map').disabled=true;$('ball-tee').disabled=true;$('practice-putt').disabled=$('practice-bunker').disabled=true;}
-if(multiplayerRoom){roomVoice=roomProximityVoice(multiplayer);voiceUI=createProximityVoiceUI({voice:roomVoice,isPlaying:()=>active&&!customization.active&&!multiplayerUI.active&&!$('settings').open});}
+if(multiplayerRoom){roomVoice=roomProximityVoice(multiplayer);voiceUI=createProximityVoiceUI({voice:roomVoice,controlsParent:multiplayerUI.voiceParent,isPlaying:()=>active&&!customization.active&&!multiplayerUI.active&&!$('settings').open});}
 onCleanup(()=>{multiplayerUI.destroy();multiplayerWorld.destroy();multiplayerCarts?.destroy();voiceUI?.destroy();});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(adaptiveResolution.ratio,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);postProcessing.resize(innerWidth,innerHeight);});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();$('error').hidden=false;$('error').textContent='The graphics context was interrupted. Reload to return to the range.';});
