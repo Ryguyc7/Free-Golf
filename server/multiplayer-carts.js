@@ -8,18 +8,28 @@ export function cleanCartState(value){
   return state;
 }
 export function releasePlayerCarts(room,playerId){
-  for(const cart of room.carts)if(cart.controllerId===playerId){cart.controllerId=cart.driverId=null;cart.mode=null;cart.state.vx=cart.state.vy=cart.state.vz=cart.state.speed=cart.state.pushTime=0;cart.seq++;}
+  for(const cart of room.carts){
+    if(cart.passengerId===playerId){cart.passengerId=null;cart.seq++;}
+    if(cart.controllerId===playerId){cart.controllerId=cart.driverId=null;cart.mode=null;cart.state.vx=cart.state.vy=cart.state.vz=cart.state.speed=cart.state.pushTime=0;cart.seq++;}
+  }
 }
 export function cartAction(room,player,message){
   const cart=room.carts.find(c=>c.id===message.cartId);if(!cart)throw new Error('Cart unavailable.');
   if(message.type==='cart-claim'){
     if(!room.environment.cartsEnabled||!player.ready||!['lobby','playing','hole-complete'].includes(room.status))throw new Error('Carts are unavailable.');
-    if(cart.controllerId&&cart.controllerId!==player.id)throw new Error('Another golfer is using this cart.');
-    if(room.carts.some(c=>c!==cart&&c.controllerId===player.id))throw new Error('Exit your current cart first.');
+    if(room.carts.some(c=>(c.controllerId===player.id||c.passengerId===player.id)&&
+      (c!==cart||(message.mode==='ride'?c.controllerId===player.id:c.passengerId===player.id))))throw new Error('Exit your current cart first.');
     if(!player.pose||Math.hypot(player.pose.x-cart.state.position.x,player.pose.z-cart.state.position.z)>4||Math.abs(player.pose.y-cart.state.position.y)>2)throw new Error('Walk closer to the cart.');
-    if(!['drive','push'].includes(message.mode))throw new Error('Invalid cart controls.');
+    if(!['drive','push','ride'].includes(message.mode))throw new Error('Invalid cart controls.');
+    if(message.mode==='ride'){
+      if(!cart.driverId||cart.driverId===player.id)throw new Error('This cart needs a driver first.');
+      if(cart.passengerId&&cart.passengerId!==player.id)throw new Error('The passenger seat is taken.');
+      cart.passengerId=player.id;cart.seq++;return cart;
+    }
+    if(cart.controllerId&&cart.controllerId!==player.id)throw new Error('Another golfer is using this cart.');
     cart.controllerId=player.id;cart.driverId=message.mode==='drive'?player.id:null;cart.mode=message.mode;cart.seq++;
   }else if(message.type==='cart-release'){
+    if(cart.passengerId===player.id){cart.passengerId=null;cart.seq++;return cart;}
     if(cart.controllerId!==player.id)throw new Error('You do not control this cart.');
     const state=message.cart?cleanCartState(message.cart):cart.state;
     cart.state=state;releasePlayerCarts(room,player.id);

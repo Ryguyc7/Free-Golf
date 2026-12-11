@@ -23,6 +23,10 @@ function cleanPose(value){
     if(!Number.isFinite(value[key])||Math.abs(value[key])>10000)throw new Error('Invalid golfer position.');pose[key]=value[key];
   }
   pose.clubId=['driver','iron5','iron7','wedge','putter','hockey'].includes(value.clubId)?value.clubId:'driver';
+  if(value.equipmentAvailable!==undefined)pose.equipmentAvailable=value.equipmentAvailable===true;
+  if(Array.isArray(value.bagClubs))pose.bagClubs=[...new Set(value.bagClubs)].filter(id=>['driver','iron5','iron7','wedge','putter','hockey'].includes(id));
+  if(value.bagVariants&&typeof value.bagVariants==='object')pose.bagVariants=Object.fromEntries(
+    ['driver','iron5','iron7','wedge','putter','hockey'].map(id=>[id,typeof value.bagVariants[id]==='string'&&/^[a-z0-9-]{1,32}$/.test(value.bagVariants[id])?value.bagVariants[id]:null]));
   if(Array.isArray(value.clubPosition)&&value.clubPosition.length===3&&value.clubPosition.every(n=>Number.isFinite(n)&&Math.abs(n)<10))pose.clubPosition=value.clubPosition;
   if(Array.isArray(value.clubQuaternion)&&value.clubQuaternion.length===4&&value.clubQuaternion.every(n=>Number.isFinite(n)&&Math.abs(n)<=1.01))pose.clubQuaternion=value.clubQuaternion;
   return pose;
@@ -170,7 +174,7 @@ export class MultiplayerRooms{
       if(player.id!==room.hostId||!player.connected||!player.ready)throw new Error('Only the host can park the shared carts.');
       if(!room.carts.length){
         if(!Array.isArray(message.carts)||message.carts.length>2)throw new Error('Invalid carts.');
-        room.carts=message.carts.map((state,id)=>({id,seq:0,driverId:null,controllerId:null,mode:null,state:cleanCartState(state)}));
+        room.carts=message.carts.map((state,id)=>({id,seq:0,driverId:null,passengerId:null,controllerId:null,mode:null,state:cleanCartState(state)}));
         this.publish(room);
       }return this.snapshot(room);
     }
@@ -188,7 +192,7 @@ export class MultiplayerRooms{
       if(!['lobby','playing'].includes(room.status)||player.ready)return this.snapshot(room);
       const initialCarts=player.id===room.hostId&&!room.carts.length&&Array.isArray(message.carts)?message.carts:null;
       if(initialCarts&&initialCarts.length>2)throw new Error('Invalid carts.');
-      const parked=initialCarts?.map((state,id)=>({id,seq:0,driverId:null,controllerId:null,mode:null,state:cleanCartState(state)}));
+      const parked=initialCarts?.map((state,id)=>({id,seq:0,driverId:null,passengerId:null,controllerId:null,mode:null,state:cleanCartState(state)}));
       player.ball=cleanNetworkBall(message.ball,player.id);player.ball.moving=false;player.ball.onTee=true;player.ball.holed=player.ball.inCup=false;
       player.pose=cleanPose(message.pose);player.style=this.style(message.style);player.ready=true;
       if(parked)room.carts=parked;

@@ -23,18 +23,20 @@ export function createMultiplayerCarts({client,fleet,holeIndex,onError=()=>{},on
   const me=client.auth?.playerId,pending=new Set(),seen=new Map(),styles=new Map();let destroyed=false,initializing=false;
   const entry=id=>client.state?.carts?.find(c=>c.id===id);
   const send=(type,id,extra={})=>client.send({type,cartId:id,holeIndex,...extra});
-  function release(id,cart){if(pending.has(id)||entry(id)?.controllerId!==me)return;pending.add(id);
-    send('cart-release',id,{cart:networkCartState(cart)}).catch(e=>onError(e.message)).finally(()=>pending.delete(id));}
+  function release(id,cart){const value=entry(id);if(pending.has(id)||value?.controllerId!==me&&value?.passengerId!==me)return;pending.add(id);
+    send('cart-release',id,value.controllerId===me?{cart:networkCartState(cart)}:{}).catch(e=>onError(e.message)).finally(()=>pending.delete(id));}
   for(const [id,cart] of fleet.carts.entries())cart.network={entering:false,
-    get blocked(){const owner=entry(id)?.controllerId;return !entry(id)||!!owner&&owner!==me;},
+    get canRide(){const value=entry(id);return !!value?.driverId&&value.driverId!==me&&!value.passengerId;},
+    get localSeat(){return entry(id)?.passengerId===me?'passenger':'driver';},
+    get blocked(){const owner=entry(id)?.controllerId;return !entry(id)||!!owner&&owner!==me&&!this.canRide;},
     get remoteDriver(){return !!entry(id)?.driverId&&entry(id).driverId!==me;},
     get remoteController(){return !!entry(id)?.controllerId&&entry(id).controllerId!==me;},
     canSimulate:()=>client.connected&&entry(id)?.controllerId===me,
     enter(){
       if(!cart.eligible||pending.has(id)||!client.connected)return false;
-      pending.add(id);send('cart-claim',id,{mode:'drive'}).then(()=>{
-        if(destroyed||entry(id)?.driverId!==me)return;
-        applyNetworkCart(cart,entry(id).state,0,true);cart.network.entering=true;
+      pending.add(id);send('cart-claim',id,{mode:this.canRide?'ride':'drive'}).then(()=>{
+        if(destroyed||entry(id)?.driverId!==me&&entry(id)?.passengerId!==me)return;
+        applyNetworkCart(cart,entry(id).state,0,true);cart.network.entering=true;cart.eligible=true;
         try{if(!cart.interact())release(id,cart);}finally{cart.network.entering=false;}
       }).catch(e=>onError(e.message)).finally(()=>pending.delete(id));return true;
     },exited:()=>release(id,cart),
@@ -42,6 +44,10 @@ export function createMultiplayerCarts({client,fleet,holeIndex,onError=()=>{},on
   const off=client.listen(event=>{if(event.type==='cart-horn'&&event.playerId!==me){const cart=fleet.carts[event.cartId];if(cart?.physics&&Math.hypot(cart.physics.position.x-fleet.options.player.position.x,cart.physics.position.z-fleet.options.player.position.z)<45)onHorn();}});
   return {
     initial:()=>fleet.carts.map(networkCartState).filter(Boolean),
+    seatFor(playerId){
+      const value=client.state?.carts?.find(c=>c.driverId===playerId||c.passengerId===playerId),cart=value&&fleet.carts[value.id];
+      return cart?.model?{cart,passenger:value.passengerId===playerId}:null;
+    },
     localUpdate(){const cart=client.state?.carts?.find(c=>c.controllerId===me);return cart&&!pending.has(cart.id)?{id:cart.id,state:networkCartState(fleet.carts[cart.id])}:null;},
     honk(){const cart=client.state?.carts?.find(c=>c.driverId===me);if(cart)send('cart-horn',cart.id).catch(()=>{});},
     update(dt,keys,active){
@@ -52,19 +58,22 @@ export function createMultiplayerCarts({client,fleet,holeIndex,onError=()=>{},on
         const value=entry(id);if(!cart.physics)continue;
         if(!value){cart.eligible=false;continue;}
         const local=value.controllerId===me&&client.connected;
-        if(local&&value.driverId===me&&!cart.driving&&!seen.has(id)&&!pending.has(id)){
+        const seated=value.driverId===me||value.passengerId===me;
+        if(seated&&!cart.driving&&!seen.has(id)&&!pending.has(id)){
           applyNetworkCart(cart,value.state,0,true);cart.network.entering=true;cart.eligible=true;
           try{cart.interact();}finally{cart.network.entering=false;}
         }
-        if(cart.driving&&(!local||value.driverId!==me)){cart.network.exited=()=>{};cart.exit({force:true});cart.network.exited=()=>release(id,cart);}
+        if(cart.driving&&(!client.connected||!seated)){cart.network.exited=()=>{};cart.exit({force:true});cart.network.exited=()=>release(id,cart);}
         if(!local)applyNetworkCart(cart,value.state,dt,!seen.has(id));
         else if(!active)cart.step(dt,new Set());
+        cart.syncRider();
         seen.set(id,value.seq);
-        if(!cart.driving){
-          cart.driverSeat.visible=!!value.driverId;
-          const member=client.state.players.find(p=>p.id===value.driverId);
-          if(member&&styles.get(id)!==JSON.stringify(member.style)){styles.set(id,JSON.stringify(member.style));cart.driverStyle.apply(member.style);cart.fitDriver();}
-          if(member)cart.driverStyle.update(dt);
+        for(const [role,playerId] of [['driver',value.driverId],['passenger',value.passengerId]]){
+          const seat=cart[`${role}Seat`],styling=cart[`${role}Style`];seat.visible=!!playerId;
+          if(playerId===me&&cart.driving)continue;
+          const member=client.state.players.find(p=>p.id===playerId),key=`${id}:${role}`;
+          if(member&&styles.get(key)!==JSON.stringify(member.style)){styles.set(key,JSON.stringify(member.style));styling.apply(member.style);(role==='driver'?cart.fitDriver:cart.fitPassenger)();}
+          if(member)styling.update(dt);
         }
         if(value.mode==='push'&&local&&(!active||!keys.has('KeyZ')))release(id,cart);
         if(!value.controllerId&&active&&keys.has('KeyZ')&&cart.eligible&&!pending.has(id)){

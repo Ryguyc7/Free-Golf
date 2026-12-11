@@ -47,6 +47,16 @@ test('avatar updates cannot pull a stowed bag off the rack or hide it, and the r
   avatar.bag.root.traverse(node=>{if(node.isMesh)assert.equal(node.material.colorWrite,false);});
 });
 
+test('two riders use separate rear rack slots and preserve their own three-club inventory',()=>{
+  const {chassis,avatar}=setup(),other=createPlayerAvatar(new THREE.Group(),{clubUnlocks:new Set(['driver','wedge','putter']),storage:null});
+  const driver=createGolfCartBagStowage(avatar.bag,chassis),passenger=createGolfCartBagStowage(other.bag,chassis,{passenger:true});
+  driver.stow();passenger.stow();assert.ok(driver.holder.position.distanceTo(passenger.holder.position)>.4);
+  assert.deepEqual(other.bag.inventory,['driver','wedge','putter']);
+  assert.equal(other.bag.clubs.get('driver').visible,true);assert.equal(other.bag.clubs.get('iron5').visible,false);
+  assert.equal(avatar.bag.root.parent,driver.holder);assert.equal(other.bag.root.parent,passenger.holder);
+  passenger.restore();assert.equal(avatar.bag.root.parent,driver.holder);
+});
+
 test('the racked bag rests on the supplied cart deck with its clubs behind the canopy and inside the rear rails',async()=>{
   const bytes=await fs.readFile(new URL('../public/models/golf-cart.glb',import.meta.url));
   const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');

@@ -65,3 +65,36 @@ test('replicated cart transforms, wheel rotation, steering and driver movement u
   applyNetworkCart(model,state,0,true);assert.equal(model.synced,true);assert.equal(model.physics.position.x,5);assert.equal(model.physics.steer,.3);assert.equal(model.physics.wheels[3].spin,4);
   const encoded=networkCartState(model);encoded.position.x=99;assert.equal(model.physics.position.x,5);assert.equal(encoded.wheels.length,4);
 });
+
+test('two golfers share a cart while only its driver can move it',()=>{
+  const g=lobby();g.act(g.a,'cart-claim',{cartId:0,mode:'drive'});g.act(g.b,'cart-claim',{cartId:0,mode:'ride'});
+  let value=g.state().carts[0];assert.equal(value.driverId,g.a.playerId);assert.equal(value.passengerId,g.b.playerId);assert.equal(value.controllerId,g.a.playerId);
+  assert.throws(()=>g.act(g.b,'update',{pose,cart:{id:0,state:cart(2)}}),/control/);
+  assert.throws(()=>g.act(g.b,'cart-claim',{cartId:1,mode:'drive'}),/current/);
+  g.act(g.a,'update',{pose,cart:{id:0,state:{...cart(2),speed:4}}});
+  g.act(g.b,'cart-release',{cartId:0,cart:cart(999)});
+  value=g.state().carts[0];assert.equal(value.passengerId,null);assert.equal(value.driverId,g.a.playerId);
+  assert.equal(value.state.position.x,2);assert.equal(value.state.speed,4,'a passenger leaving cannot brake or teleport the cart');
+});
+
+test('passenger capacity and driver requirement are enforced by the room authority',()=>{
+  const g=lobby();assert.throws(()=>g.act(g.b,'cart-claim',{cartId:0,mode:'ride'}),/driver/);
+  const c=g.rooms.join({code:g.a.code,name:'C'});g.rooms.subscribe(c,()=>{});g.act(c,'ready',{pose,ball});
+  g.act(g.a,'cart-claim',{cartId:0,mode:'drive'});g.act(g.b,'cart-claim',{cartId:0,mode:'ride'});
+  assert.throws(()=>g.act(c,'cart-claim',{cartId:0,mode:'ride'}),/taken/);
+  assert.throws(()=>g.act(g.a,'cart-claim',{cartId:0,mode:'ride'}),/current/);
+  g.act(g.a,'cart-release',{cartId:0});assert.equal(g.state().carts[0].passengerId,g.b.playerId);
+  g.act(c,'cart-claim',{cartId:0,mode:'drive'});assert.equal(g.state().carts[0].driverId,c.playerId);
+});
+
+test('disconnection and disabling carts release passenger seats without ejecting the other golfer',()=>{
+  const g=lobby();g.act(g.a,'cart-claim',{cartId:0,mode:'drive'});g.act(g.b,'cart-claim',{cartId:0,mode:'ride'});
+  g.off[1]();g.rooms.disconnect(g.b);assert.equal(g.state().carts[0].passengerId,null);assert.equal(g.state().carts[0].driverId,g.a.playerId);
+  const reconnect=g.rooms.subscribe(g.b,()=>{});g.act(g.b,'cart-claim',{cartId:0,mode:'ride'});
+  g.act(g.a,'environment',{patch:{cartsEnabled:false}});assert.equal(g.state().carts[0].driverId,null);assert.equal(g.state().carts[0].passengerId,null);reconnect();
+});
+
+test('equipment packets preserve owned clubs and variants without accepting unknown inventory',()=>{
+  const g=lobby();g.act(g.a,'update',{pose:{...pose,equipmentAvailable:true,bagClubs:['driver','driver','putter','wedge','bad'],bagVariants:{driver:'skipper',putter:'velvet',bad:'bad',wedge:'x'.repeat(100)}}});
+  const p=g.state().players[0].pose;assert.equal(p.equipmentAvailable,true);assert.deepEqual(p.bagClubs,['driver','putter','wedge']);assert.equal(p.bagVariants.driver,'skipper');assert.equal(p.bagVariants.wedge,null);assert.equal(p.bagVariants.bad,undefined);
+});

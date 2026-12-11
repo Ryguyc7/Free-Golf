@@ -203,5 +203,5 @@ export function createPlayerGolfBag({clubRigs={},clubUnlocks=null,strapBody=null
     strap.update(root,gait?.bob??0);
   };
   setHeldClub('driver');
-  return {root,clubs,setHeldClub,update};
+  return {root,clubs,get inventory(){return [...clubs.keys()].filter(id=>!clubUnlocks||clubUnlocks.has(id));},setHeldClub,update};
 }

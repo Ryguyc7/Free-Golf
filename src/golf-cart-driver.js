@@ -3,9 +3,9 @@ import {createSiegeStickGolfer} from './characters/siege-stick-golfer.js';
 import {createStickStyling} from './characters/stick-style.js';
 import {PLAYER_LEG_HEIGHT_LOSS} from './player-proportions.js';
 
-export function createGolfCartDriver(style,chassis=null){
+export function createGolfCartDriver(style,chassis=null,{passenger=false}={}){
   const character=createSiegeStickGolfer(),styling=createStickStyling(character),seat=new THREE.Group();
-  seat.name='Cart driver';seat.position.set(.22,-.27,-.27);seat.rotation.y=Math.PI;
+  seat.name=passenger?'Cart passenger':'Cart driver';seat.position.set(passenger?-.22:.22,-.27,-.27);seat.rotation.y=Math.PI;
   styling.apply(style);seat.add(character.root);chassis?.add(seat);
   const inverse=new THREE.Matrix4(),relative=new THREE.Matrix4();
   function fit(){

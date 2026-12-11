@@ -19,6 +19,7 @@ export class GolfCart{
     this.hud=document.createElement('div');this.hud.className='cart-driving-hud';this.hud.hidden=true;
     this.hud.innerHTML='<strong data-cart-speed>0 km/h</strong><span>W/S Drive · A/D Steer · SPACE Handbrake · H Honk · C Exit</span>';document.getElementById('hud').append(this.hud);
     this.speedLabel=this.hud.querySelector('[data-cart-speed]');
+    this.controlsLabel=this.hud.querySelector('span');
     this.ready=loadGolfCartModel().then(model=>{
       this.model=model;scene.add(model.root);
       this.ballColliders=[model.chassis,...model.wheels.map(w=>w.spin)].map(createRigidBallCollider);
@@ -26,6 +27,8 @@ export class GolfCart{
       this.bagStowage=createGolfCartBagStowage(avatar.bag,model.chassis);
       const {character,styling,seat,fit}=createGolfCartDriver(avatar.styling.style,model.chassis);
       this.driver=character;this.driverStyle=styling;this.fitDriver=fit;this.driverSeat=seat;seat.visible=false;
+      const passenger=createGolfCartDriver(avatar.styling.style,model.chassis,{passenger:true});
+      this.passengerStyle=passenger.styling;this.passengerSeat=passenger.seat;this.fitPassenger=passenger.fit;passenger.seat.visible=false;
       this.spawnNear(player.position,player.rotation.y);this.syncModel();
     }).catch(error=>{console.error('Golf cart could not load',error);toast('Golf cart could not load');});
   }
@@ -36,12 +39,16 @@ export class GolfCart{
   }
   interact(){
     if(!this.physics)return false;
-    if(this.driving){this.exitRequested=true;return true;}
+    if(this.driving){if(this.passenger)return this.exit();this.exitRequested=true;return true;}
     if(this.network&&!this.network.entering)return this.network.enter();
     if(!this.eligible)return false;
     this.onEnter();this.saved={position:this.camera.position.clone(),rotation:this.camera.quaternion.clone(),fov:this.camera.fov};
     this.scene.attach(this.camera);this.driving=true;this.exitRequested=false;this.lookYaw=0;this.elevation=.36;
-    this.driverStyle.apply(this.avatar.styling.style);this.fitDriver();this.driverSeat.visible=true;this.prompt.hidden=true;this.hud.hidden=false;
+    this.passenger=this.network?.localSeat==='passenger';
+    const styling=this.passenger?this.passengerStyle:this.driverStyle,seat=this.passenger?this.passengerSeat:this.driverSeat;
+    styling.apply(this.avatar.styling.style);(this.passenger?this.fitPassenger:this.fitDriver)();seat.visible=true;this.prompt.hidden=true;this.hud.hidden=false;
+    this.controlsLabel.textContent=this.passenger?'Passenger · Move mouse to look · C Exit':'W/S Drive · A/D Steer · SPACE Handbrake · H Honk · C Exit';
+    this.bagStowage.setPassenger(this.passenger);
     this.bagStowage.stow();
     document.body.classList.add('cart-driving');this.updateCamera(1);return true;
   }
@@ -68,10 +75,11 @@ export class GolfCart{
     if(!this.driving)return true;
     const spot=this.exitSpot()??(force?new THREE.Vector3(this.park.x,this.terrain.height(this.park.x,this.park.z),this.park.z):null);
     if(!spot){this.exitRequested=false;this.toast('Move the cart somewhere with room to get out');return false;}
-    this.driving=false;this.exitRequested=false;this.physics.vx=this.physics.vz=0;this.effects.breakTracks();
+    const passenger=this.passenger;this.driving=false;this.passenger=false;this.exitRequested=false;
+    if(!passenger){this.physics.vx=this.physics.vz=0;this.effects.breakTracks();}
     this.player.position.copy(spot);this.player.add(this.camera);this.camera.position.set(0,EYE_HEIGHT,0);
     this.camera.quaternion.copy(this.saved.rotation);this.camera.rotation.z=0;this.camera.fov=this.saved.fov;this.camera.updateProjectionMatrix();
-    this.driverSeat.visible=false;this.bagStowage.restore();this.hud.hidden=true;document.body.classList.remove('cart-driving');this.onExit();this.network?.exited();return true;
+    (passenger?this.passengerSeat:this.driverSeat).visible=false;this.bagStowage.restore();this.hud.hidden=true;document.body.classList.remove('cart-driving');this.onExit();this.network?.exited();return true;
   }
   exitSpot(){
     const p=this.physics.position,yaw=this.physics.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -91,20 +99,25 @@ export class GolfCart{
     root.position.copy(p.position);root.rotation.y=p.yaw;chassis.rotation.set(p.pitch,0,p.roll,'YXZ');
     wheels.forEach((w,i)=>{const state=p.wheels[i];w.pivot.position.y=state.y;w.pivot.rotation.y=w.front?p.steer:0;w.spin.rotation.x=state.spin;});
   }
+  syncRider(){
+    if(!this.driving)return;
+    const p=this.physics.position;this.player.position.set(p.x,p.y+.15,p.z);this.player.rotation.y=this.physics.yaw+Math.PI;
+  }
   update(dt,{active,canEnter=true,height=720}={}){
     if(!this.physics)return;
     this.syncModel();
+    this.syncRider();
     this.model.headlights.setNightAmount(this.driving||this.network?.remoteDriver?(this.scene.userData.nightAmount??0):0);
     this.model.headlights.updateShadows(this.camera);
     this.eligible=active&&canEnter&&!this.driving&&!this.network?.blocked&&Math.hypot(this.player.position.x-this.physics.position.x,this.player.position.z-this.physics.position.z)<2.7
       &&Math.abs(this.player.position.y-this.physics.position.y)<1;
     this.prompt.hidden=!this.eligible;this.hud.hidden=!active||!this.driving;
-    const promptText=this.pushing?'Pushing · Walk to keep pushing':'C · Drive cart · Hold Z to push';
+    const promptText=this.network?.canRide?'C · Ride with golfer':this.pushing?'Pushing · Walk to keep pushing':'C · Drive cart · Hold Z to push';
     if(this.prompt.textContent!==promptText)this.prompt.textContent=promptText;
     this.effects.update(this.network?dt:active?dt:0,this.physics,{enabled:this.driving||this.network?.remoteDriver||this.pushing||this.physics.pushTime>0,height});
     if(this.driving){
       this.avatar.body.visible=this.avatar.worldClubs.visible=false;this.avatar.bag.root.visible=this.avatar.equipmentAvailable!==false;
-      this.driverStyle.update(active?dt:0);
+      (this.passenger?this.passengerStyle:this.driverStyle).update(active?dt:0);
       this.speedLabel.textContent=`${Math.round(this.physics.speed*3.6)} km/h${this.exitRequested?' · Stopping':''}`;
       if(active)this.updateCamera(dt);
     }

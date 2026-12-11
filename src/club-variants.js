@@ -31,6 +31,7 @@ export function rollStarterClubSet(random=Math.random,previous=null){
   return set;
 }
 export function applyClubVariantAppearance(rig,variant){
+  rig.root.userData.clubVariant=variant?.id??null;
   const tint=(material,scale=1)=>{
     if(!material?.color)return;
     material.userData.variantBaseColor??=material.color.getHex();

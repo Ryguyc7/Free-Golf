@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {createPlayerAvatar} from './player-avatar.js';
+import {createGolfCartBagStowage} from './golf-cart-bag.js';
+import {applyClubVariantAppearance,clubVariant} from './club-variants.js';
 
 export function networkBallState(ball){
   const state={};for(const key of ['ownerId','x','y','z','vx','vy','vz','groundHeight','sideSpin','restitution','flightGravityScale','windScale','rollResistanceScale','moving','onTee','inCup','holed','inWater','terrainGrounded','cupId','ballTypeId','clubVariant','shotShape'])if(ball[key]!==undefined)state[key]=ball[key];return state;
@@ -17,15 +19,18 @@ export function createMultiplayerWorld({client,scene,camera,player,avatar,clubRi
   const me=client.auth?.playerId,roomCode=client.state?.code,shared=!!client.state,inMatch=client.playing&&course.round,peers=new Map();
   const initialBall={...networkBallState(getBall()),ownerId:me};let activated=false,navigating=false,lastTurn=null,shotPending=false,finishPending=false,rolling=false,sendElapsed=0,settled=0,timer;
   const current=()=>client.state;
-  const pose=()=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,pitch:camera.rotation.x,clubId:getClub(),...getClubPose()});
+  const pose=()=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,pitch:camera.rotation.x,clubId:getClub(),
+    equipmentAvailable:avatar.equipmentAvailable,bagClubs:avatar.bag.inventory,
+    bagVariants:Object.fromEntries([...avatar.bag.clubs].map(([id,copy])=>[id,copy.userData.clubVariant??null])),...getClubPose()});
   function addPeer(member){
     const root=new THREE.Group();root.name=`Multiplayer golfer: ${member.name}`;scene.add(root);
-    const body=createPlayerAvatar(root,{isLocal:false,clubRigs,storage:null});body.styling.apply(member.style);
+    const inventory=new Set(member.pose?.bagClubs??['driver','wedge','putter']);
+    const body=createPlayerAvatar(root,{isLocal:false,clubRigs,clubUnlocks:inventory,storage:null});body.styling.apply(member.style);
     const held=new THREE.Group();held.name='Remote held clubs';root.add(held);const copies=new Map();
     for(const [id,rig] of Object.entries(clubRigs)){const copy=rig.root.clone(true);held.add(copy);copies.set(id,copy);copy.visible=false;}
     const tee=course.holes[0].tee??{x:0,z:0};root.position.set(tee.x+1+peers.size*.8,course.terrain.height(tee.x,tee.z),tee.z+1.5);
     const label=document.createElement('span');label.className='multiplayer-golfer-name';label.textContent=member.name;document.getElementById('hud').append(label);
-    peers.set(member.id,{root,body,copies,label,target:new THREE.Vector3(),style:JSON.stringify(member.style)});
+    peers.set(member.id,{root,body,inventory,copies,label,target:new THREE.Vector3(),style:JSON.stringify(member.style)});
   }
   if(shared)for(const member of current().players.filter(p=>p.id!==me))addPeer(member);
   function sync(){
@@ -70,16 +75,29 @@ export function createMultiplayerWorld({client,scene,camera,player,avatar,clubRi
         for(const key of ['moving','onTee','inCup','holed','inWater','terrainGrounded','vx','vy','vz','groundHeight'])ball[key]=up.ball[key];
         setShot(up.strokes);
       }
-      for(const [id,peer] of peers)if(!room.players.some(member=>member.id===id)){peer.root.visible=false;peer.label.hidden=true;}
+      for(const [id,peer] of peers)if(!room.players.some(member=>member.id===id)){
+        peer.stowage?.restore();peer.stowage?.holder.removeFromParent();peer.stowage=null;peer.root.visible=false;peer.label.hidden=true;
+      }
       for(const member of room.players){const peer=peers.get(member.id);if(!peer)continue;
         peer.root.visible=member.connected&&member.ready;peer.label.hidden=!peer.root.visible;
         const p=member.pose;if(!p)continue;
         peer.target.set(p.x,p.y,p.z);peer.root.position.lerp(peer.target,1-Math.exp(-12*dt));
         peer.root.rotation.y+=Math.atan2(Math.sin(p.yaw-peer.root.rotation.y),Math.cos(p.yaw-peer.root.rotation.y))*(1-Math.exp(-14*dt));
         if(peer.style!==JSON.stringify(member.style)){peer.style=JSON.stringify(member.style);peer.body.styling.apply(member.style);}
-        const seated=room.carts?.some(c=>c.driverId===member.id);
+        const seat=member.connected&&member.ready?carts?.seatFor(member.id):null,seated=!!seat;
+        if(peer.seatCart!==seat?.cart||peer.seatPassenger!==seat?.passenger){
+          peer.stowage?.restore();peer.stowage?.holder.removeFromParent();peer.stowage=null;
+          peer.seatCart=seat?.cart;peer.seatPassenger=seat?.passenger;
+          if(seat)peer.stowage=createGolfCartBagStowage(peer.body.bag,seat.cart.model.chassis,{passenger:seat.passenger});
+        }
+        if(p.bagClubs){peer.inventory.clear();for(const id of p.bagClubs)peer.inventory.add(id);}
+        const variants=JSON.stringify(p.bagVariants??{});
+        if(peer.variants!==variants){peer.variants=variants;for(const [id,copy] of peer.body.bag.clubs)applyClubVariantAppearance({root:copy},clubVariant(id,p.bagVariants?.[id]));}
+        peer.body.setEquipmentAvailable(p.equipmentAvailable!==false);
+        if(seated&&peer.body.equipmentAvailable)peer.stowage.stow();else peer.stowage?.restore();
         peer.body.update({camera,rig:clubRigs[p.clubId]??clubRigs.driver,clubId:p.clubId,clubVisible:false,showWorldClub:false,dt,moving:!seated});
-        peer.body.body.visible=peer.body.bag.root.visible=!seated;for(const copy of peer.copies.values())copy.parent.visible=!seated;
+        peer.body.body.visible=!seated;peer.body.bag.root.visible=member.connected&&member.ready&&peer.body.equipmentAvailable;
+        for(const copy of peer.copies.values())copy.parent.visible=!seated&&peer.body.equipmentAvailable;
         for(const [id,copy] of peer.copies){copy.visible=id===p.clubId;if(copy.visible&&p.clubPosition&&p.clubQuaternion){copy.position.fromArray(p.clubPosition);copy.quaternion.fromArray(p.clubQuaternion);}}
         peer.target.copy(peer.root.position);peer.target.y+=1.6;peer.target.project(camera);
         peer.label.hidden=!peer.root.visible||peer.target.z>1||peer.target.z< -1;
@@ -94,6 +112,6 @@ export function createMultiplayerWorld({client,scene,camera,player,avatar,clubRi
         const cart=carts?.localUpdate();
         client.update({type:'update',holeIndex:course.holeIndex??0,pose:pose(),style:avatar.styling.style,...(cart?{cart}:{}),...(rolling&&!shotPending&&!finishPending&&room.turnId===me&&room.phase==='rolling'?{ball:networkBallState(ball)}: {})});}
     },
-    destroy(){clearTimeout(timer);unsubscribe();for(const peer of peers.values()){peer.root.removeFromParent();peer.label.remove();}},
+    destroy(){clearTimeout(timer);unsubscribe();for(const peer of peers.values()){peer.stowage?.restore();peer.stowage?.holder.removeFromParent();peer.root.removeFromParent();peer.label.remove();}},
   };return world;
 }
