@@ -1,6 +1,6 @@
 .keeper-services {position:fixed;inset:0;z-index:35;display:grid;place-items:center;padding:24px;background:#0008;color:#fff;font-family:var(--game-font);}
 .keeper-services[hidden] {display:none;}
-.keeper-services-panel {width:min(640px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:25px;border-radius:16px;background:#172014eb;animation:keeper-services-in .2s ease-out;}
+.keeper-services-panel {width:min(640px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:25px;border-radius:16px;background:#000000eb;animation:keeper-services-in .2s ease-out;}
 .keeper-services header {position:relative;padding-right:28px;margin-bottom:22px;}
 .keeper-services header small {font-size:10px;letter-spacing:1px;opacity:.55;}
 .keeper-services h2 {margin:8px 0 12px;font-size:27px;}
@@ -12,7 +12,8 @@
 .keeper-service span {font-size:11px;line-height:1.6;color:#ffffff99;}
 .keeper-service:hover,.keeper-service:focus-visible {background:#ffffff16;}
 .keeper-service[data-service="multiplayer"] {grid-column:1/-1;min-height:96px;}
-.keeper-services-back {width:100%;margin-top:20px;}
+.keeper-services-back {width:100%;margin-top:20px;background:#000000b8;}
+.keeper-services-back:hover {background:#242424ed;}
 body.keeper-services-open #hud,body.keeper-services-open .keeper-interact {visibility:hidden;}
 @keyframes keeper-services-in {from {opacity:0;transform:translateY(8px);}to {opacity:1;transform:none;}}
 @media(max-width:600px) {.keeper-services-options {grid-template-columns:1fr;}.keeper-service {min-height:92px;}.keeper-services {padding:14px;}}

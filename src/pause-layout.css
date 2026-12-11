@@ -1,0 +1,15 @@
+#pause-menu .pause-main { gap:12px; }
+#pause-menu .pause-main > h2 { margin-bottom:12px; }
+#pause-menu .pause-secondary-action { justify-self:center; min-height:32px; margin-top:10px; padding:6px 18px; background:transparent; color:#ffffffa8; font-size:14px; }
+#pause-menu .pause-secondary-action:hover { color:#fff; background:#00000066; }
+#settings .pause-option-action { width:100%; min-height:40px; padding:10px 14px; margin:4px 0; border:0; border-radius:10px; background:#000000d9; color:#fff; font:600 14px var(--game-font); }
+#settings .pause-option-action:hover { background:#242424ed; }
+#settings .pause-option-action[hidden] { display:none; }
+#hud .shot-retry-hud { position:absolute; right:max(12px,env(safe-area-inset-right)); bottom:238px; width:156px; display:grid; grid-template-columns:1fr; gap:6px; pointer-events:auto; }
+#hud .shot-retry-hud[hidden] { display:none; }
+#hud .shot-retry-hud button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; padding:8px 10px; border-radius:10px; background:#000000b8; color:#fff; font:600 11px var(--game-font); text-align:left; }
+#hud .shot-retry-hud button::after { content:attr(data-key); display:grid; place-items:center; flex:0 0 20px; height:20px; border-radius:5px; background:#ffffff13; color:#ead9a8; font-size:10px; }
+#hud .shot-retry-hud button:hover { background:#242424ed; }
+#hud .shot-retry-hud button:disabled { opacity:.38; }
+body.cart-driving #hud .shot-retry-hud,body.rangefinder-open #hud .shot-retry-hud,body.customization-open #hud .shot-retry-hud { display:none; }
+@media(max-width:640px){#hud .shot-retry-hud{width:140px;bottom:230px}}
