@@ -4,6 +4,7 @@ import {createFairwayMowing} from './fairway-mowing.js';
 import {routeDistance} from './course-surfaces.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+export const minimapIsOverview=course=>course.mapId==='island'&&!course.round;
 
 export function minimapOutline(course,hole=course.holes[0]){
   const tee=hole.tee??{x:0,z:-1.25},dx=hole.x-tee.x,dz=hole.z-tee.z,length=Math.hypot(dx,dz)||1;
@@ -21,10 +22,28 @@ export function minimapOutline(course,hole=course.holes[0]){
     const skirt=kind==='water'?6:3;
     extras.push({x:hazard.x,z:hazard.z,rx:hazard.rx*1.15+skirt,rz:hazard.rz*1.15+skirt,rotation:hazard.rotation??0});
   }
+  const {terrain,waterLevel}=course;
+  if(Number.isFinite(waterLevel)&&terrain.coastRadius&&terrain.landHeight){
+    // Fit the actual landmass. The former tee-to-green corridor discarded
+    // the playground's other five holes and all of the surrounding forest.
+    const points=[],half=terrain.size/2,step=terrain.size/64;
+    for(let z=-half;z<=half;z+=step)for(let x=-half;x<=half;x+=step){
+      if(terrain.coastRadius(x,z)>1.08)continue;
+      for(const sx of [-1,1])for(const sz of [-1,1])points.push({x:x+sx*step,z:z+sz*step});
+    }
+    if(points.length)return {kind:'island',route,radius,extras,points,terrain,waterLevel};
+  }
   return {route,radius,extras};
 }
 
 export function minimapCoverage(point,outline,edgeWidth=1){
+  if(outline.kind==='island'){
+    if(outline.terrain.coastRadius(point.x,point.z)>1.15)return 0;
+    // landHeight includes the coast but excludes pond carving. Interior
+    // ponds stay visible; only the ocean outside the island is cut away.
+    const height=outline.terrain.landHeight(point.x,point.z)-outline.waterLevel;
+    const t=clamp(.5+height/Math.max(.2,edgeWidth*.5),0,1);return t*t*(3-2*t);
+  }
   const ripple=.45*Math.sin(point.x*.15+point.z*.07)+.3*Math.sin(point.z*.29-point.x*.08);
   let distance=outline.radius+ripple-routeDistance(point.x,point.z,outline.route);
   for(const area of outline.extras){
@@ -38,14 +57,17 @@ export function minimapCoverage(point,outline,edgeWidth=1){
 // Rotate the course, rather than stretching a north-up map into a narrow HUD:
 // the selected tee is below its green and all geometry keeps its true scale.
 export function minimapFrame(course,hole=course.holes[0],aspect=192/352){
+  if(minimapIsOverview(course))hole=course.holes.reduce((farther,next)=>
+    Math.hypot(next.x,next.z+1.25)>Math.hypot(farther.x,farther.z+1.25)?next:farther,hole);
   const tee=hole.tee??{x:0,z:-1.25},dx=hole.x-tee.x,dz=hole.z-tee.z,length=Math.hypot(dx,dz)||1;
   const forward={x:dx/length,z:dz/length},right={x:-forward.z,z:forward.x};
   if(Math.hypot(dx,dz)<.01){forward.x=0;forward.z=-1;right.x=1;right.z=0;}
   const outline=minimapOutline(course,hole),points=[];
   // Fit the complete rounded outline, not just the centreline. This includes
   // both end caps and full nearby hazards, with space around every outer edge.
-  for(const p of outline.route)for(let i=0;i<16;i++)points.push({x:p.x+Math.cos(i*Math.PI/8)*(outline.radius+1),z:p.z+Math.sin(i*Math.PI/8)*(outline.radius+1)});
-  for(const area of outline.extras)for(let i=0;i<32;i++){
+  if(outline.kind==='island')points.push(...outline.points);
+  else for(const p of outline.route)for(let i=0;i<16;i++)points.push({x:p.x+Math.cos(i*Math.PI/8)*(outline.radius+1),z:p.z+Math.sin(i*Math.PI/8)*(outline.radius+1)});
+  if(outline.kind!=='island')for(const area of outline.extras)for(let i=0;i<32;i++){
     const u=Math.cos(i*Math.PI/16)*area.rx,v=Math.sin(i*Math.PI/16)*area.rz,c=Math.cos(area.rotation),s=Math.sin(area.rotation);
     points.push({x:area.x+u*c+v*s,z:area.z-u*s+v*c});
   }

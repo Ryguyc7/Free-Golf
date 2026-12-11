@@ -1,4 +1,4 @@
-import {bakeMinimap,minimapProject,minimapDirection,minimapScale} from './minimap-map.js';
+import {bakeMinimap,minimapProject,minimapDirection,minimapScale,minimapIsOverview} from './minimap-map.js';
 import './minimap.css';
 
 const WIDTH=192,HEIGHT=352,STORAGE_KEY='free-golf-minimap';
@@ -14,6 +14,8 @@ export function createMinimap({course,scenery={},rocks=[],parent=document.getEle
   try{enabled=storage?.getItem(STORAGE_KEY)!=='false';}catch{}
   const setting=document.createElement('label');setting.className='checkbox';setting.innerHTML='<input type="checkbox"> Minimap';
   const checkbox=setting.querySelector('input');checkbox.checked=enabled;
+  const overview=minimapIsOverview(course),mapKey=hole=>overview?'playground':hole.id;
+  root.setAttribute('aria-label',overview?'Whole playground minimap':'Live hole minimap');
   const graphics=[...document.querySelectorAll('#settings .option-section')].find(node=>node.querySelector('summary')?.textContent.trim()==='Graphics');
   graphics?.querySelector('.option-section-content')?.append(setting);
   checkbox.addEventListener('change',()=>{
@@ -41,9 +43,10 @@ export function createMinimap({course,scenery={},rocks=[],parent=document.getEle
   }
   async function prepare(hole=course.holes[0]){
     if(!enabled||!alive)return null;
-    if(currentHole===hole.id&&pending)return pending;
-    if(currentHole===hole.id&&current)return current;
-    currentHole=hole.id;current=null;loading.hidden=false;const ticket=++version;
+    const key=mapKey(hole);
+    if(currentHole===key&&pending)return pending;
+    if(currentHole===key&&current)return current;
+    currentHole=key;current=null;loading.hidden=false;const ticket=++version;
     pending=(async()=>{
       const raster=await bakeMinimap(course,hole,{width:WIDTH,height:HEIGHT,yieldWork,cancelled:()=>!alive||ticket!==version});
       if(!raster||!alive||ticket!==version)return null;
@@ -69,7 +72,7 @@ export function createMinimap({course,scenery={},rocks=[],parent=document.getEle
   return {root,prepare,
     update({dt=0,player,ball,hole=course.holes[0],visible=true,players=[],localId,carts=[]}){
       root.hidden=!enabled||!visible;if(root.hidden)return;
-      if(currentHole!==hole.id){prepare(hole);return;}
+      if(currentHole!==mapKey(hole)){prepare(hole);return;}
       if(!current)return;
       elapsed+=dt;if(elapsed<.08)return;elapsed=0;
       ctx.clearRect(0,0,WIDTH,HEIGHT);ctx.drawImage(current.background,0,0);
@@ -81,8 +84,16 @@ export function createMinimap({course,scenery={},rocks=[],parent=document.getEle
       ctx.font='700 8px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff4d4';ctx.fillText('N',15,39);
       for(const cart of carts){const position=cart.physics?.position??cart.position;if(!position)continue;const p=project(position);if(p.outside)continue;ctx.fillStyle='#d9d8b5';ctx.strokeStyle='#233c30';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(p.x-2,p.y-3,4,6,1);ctx.fill();ctx.stroke();}
       for(const member of players){if(member.id===localId||!member.connected||!member.ready||!member.pose)continue;const p=project(member.pose,true);circle(p,2.8,'#e5baee');}
-      const pin=project(hole,true);ctx.strokeStyle='#fff2d2';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(pin.x,pin.y+3);ctx.lineTo(pin.x,pin.y-9);ctx.stroke();
-      ctx.fillStyle='#ed9d66';ctx.beginPath();ctx.moveTo(pin.x,pin.y-10);ctx.lineTo(pin.x+8,pin.y-7);ctx.lineTo(pin.x,pin.y-4);ctx.closePath();ctx.fill();
+      for(const cup of overview?course.holes:[hole]){
+        const pin=project(cup,true),selected=cup.id===hole.id;
+        if(overview){
+          circle(pin,selected?6.4:5.2,selected?'#edb16b':'#24472f');
+          ctx.fillStyle=selected?'#253324':'#fff4d4';ctx.font='700 8px sans-serif';ctx.textAlign='center';ctx.fillText(String(cup.id),pin.x,pin.y+2.8);
+        }else{
+          ctx.strokeStyle='#fff2d2';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(pin.x,pin.y+3);ctx.lineTo(pin.x,pin.y-9);ctx.stroke();
+          ctx.fillStyle='#ed9d66';ctx.beginPath();ctx.moveTo(pin.x,pin.y-10);ctx.lineTo(pin.x+8,pin.y-7);ctx.lineTo(pin.x,pin.y-4);ctx.closePath();ctx.fill();
+        }
+      }
       const playerPosition=worldPosition(player),you=project(playerPosition,true);
       // Draw the ball above the player when standing at address: it remains
       // easy to locate even when both markers occupy the same map pixel.
@@ -90,8 +101,8 @@ export function createMinimap({course,scenery={},rocks=[],parent=document.getEle
       if(ball&&!ball.holed&&!ball.inWater){const p=project(ball,true);ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,Math.PI*2);ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();circle(p,2.8,'#fff9de');}
       const scale=minimapScale(current.frame,WIDTH);ctx.strokeStyle='#fff4d4';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(12,HEIGHT-15);ctx.lineTo(12+scale.pixels,HEIGHT-15);ctx.stroke();
       ctx.textAlign='left';ctx.font='600 8px sans-serif';ctx.fillStyle='#fff4d4';ctx.fillText(`${scale.meters} m`,12,HEIGHT-21);
-      const label=`${course.round?'HOLE':'H'} ${hole.id}${hole.par?` · PAR ${hole.par}`:''}`;
-      if(label!==lastLabel){lastLabel=label;header.textContent=label;canvas.setAttribute('aria-label',`Hole ${hole.id} minimap: fairway, green, sand, water, trees, player, ball and flag`);}
+      const label=overview?'PLAYGROUND':`${course.round?'HOLE':'H'} ${hole.id}${hole.par?` · PAR ${hole.par}`:''}`;
+      if(label!==lastLabel){lastLabel=label;header.textContent=label;canvas.setAttribute('aria-label',overview?`Whole playground island minimap with all ${course.holes.length} holes, trees, coastline, player and ball`:`Whole hole ${hole.id} island minimap: fairway, green, sand, water, trees, player, ball and flag`);}
       distance.textContent=`${Math.round(Math.hypot((ball??playerPosition).x-hole.x,(ball??playerPosition).z-hole.z))} m`;
     },
     destroy(){alive=false;version++;current=null;root.remove();setting.remove();},

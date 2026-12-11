@@ -1,7 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {minimapFrame,minimapProject,minimapWorld,minimapDirection,minimapSurface,bakeMinimap,minimapScale,minimapCoverage} from '../src/minimap-map.js';
+import {minimapFrame,minimapProject,minimapWorld,minimapDirection,minimapSurface,bakeMinimap,minimapScale,minimapCoverage,minimapIsOverview} from '../src/minimap-map.js';
 import {createCourse} from '../src/course.js';
+
+test('playground overview includes every hole and the entire dry island rather than one fairway',()=>{
+  const course=createCourse(undefined,'island'),frame=minimapFrame(course,course.holes[0]);
+  assert.equal(minimapIsOverview(course),true);assert.equal(frame.outline.kind,'island');assert.ok(frame.height>450);
+  for(const hole of course.holes){
+    const p=minimapProject(hole,frame);assert.equal(p.outside,false,`hole ${hole.id} is visible`);
+    assert.equal(minimapCoverage(hole,frame.outline),1);
+    const selected=minimapFrame(course,hole);
+    for(const key of ['forward','right','centerU','centerV','width','height'])assert.deepEqual(selected[key],frame[key],'changing targets keeps the whole-island map steady');
+  }
+  let forestSamples=0;
+  for(let z=-160;z<=160;z+=8)for(let x=-360;x<=160;x+=8){
+    if(course.terrain.landHeight(x,z)<course.waterLevel+.2)continue;
+    const p=minimapProject({x,z},frame);assert.equal(p.outside,false,'every dry coastline/forest sample fits inside the map');forestSamples++;
+  }
+  assert.ok(forestSamples>900,'include the wider island forest, not just playable lanes');
+});
+
+test('whole-island cutout retains inland water while removing the surrounding ocean',()=>{
+  const course=createCourse(undefined,'course18',{holeIndex:7}),frame=minimapFrame(course);
+  assert.equal(frame.outline.kind,'island');assert.equal(minimapIsOverview(course),false);
+  const pond=course.terrain.ponds[0],water={x:pond.x+pond.rx*.7,z:pond.z};
+  assert.equal(minimapSurface(course,water.x,water.z).kind,'water');assert.equal(minimapCoverage(water,frame.outline),1);
+  assert.equal(minimapCoverage({x:500,z:500},frame.outline),0);
+});
 
 test('all eighteen hole maps put the tee below the flag and include the full authored route without stretching',()=>{
   for(let index=0;index<18;index++){

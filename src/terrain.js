@@ -95,7 +95,7 @@ export function createTerrain(seed=2731,greens=[],{island=false,landRadius=null,
   };
   const scratch={};
   const pondTerrain=withPondBanks({seed,heights,size:TERRAIN_SIZE,segments:TERRAIN_SEGMENTS,step:TERRAIN_STEP,sample,
-    waterLevel:island?ISLAND_WATER_LEVEL:null,
+    waterLevel:island?ISLAND_WATER_LEVEL:null,coastRadius:island?coastline:null,
     tees,ponds,landHeight,isLand:island?(x,z)=>coastline(x,z)<.84&&(!ponds.length||sample(x,z,scratch).height>ISLAND_WATER_LEVEL+2.7):()=>true,
     height:(x,z)=>sample(x,z,scratch).height},rawHeight);
   return withCliffOverhang(withCourseBunkers(pondTerrain,bunkers,{step:bunkerStep}));
