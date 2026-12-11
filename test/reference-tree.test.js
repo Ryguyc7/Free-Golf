@@ -71,8 +71,11 @@ test('distant trees remain visible and keep their normal outer leaf geometry wit
       assert.equal(object.leaves.instanceMatrix,expected.instanceMatrix);
       assert.equal(object.leaves.instanceColor,expected.instanceColor);
     }
-    const visible=objects.filter(object=>object.leaves.visible).length;
-    assert.equal(visible,objects.length);
+    for(const object of objects)for(const {batch,index} of object.normalBatches){
+      if(object.coreHidden&&batch===object.batch)continue; // Existing camera-inside-canopy transparency.
+      const matrix=new THREE.Matrix4();batch.getMatrixAt(index,matrix);
+      assert.ok(matrix.elements[0]!==0||matrix.elements[2]!==0,'the solid 3D tree remains visible even when distant fine leaves are reduced');
+    }
     for(const batch of forest.children.filter(node=>node.name.startsWith('Normal tree batch:')))assert.equal(batch.visible,true);
   }
 });

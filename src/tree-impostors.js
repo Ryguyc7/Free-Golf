@@ -74,7 +74,7 @@ export function createTreeAtlas(renderer,template,{defer=false,yieldWork=yieldLo
   }
   };
   const disposeFinishes=()=>{for(const finish of finishes){finish.color.dispose();finish.normal.dispose();}};
-  const atlas={color,normal,center,radius};
+  const atlas={color,normal,center,radius,bounds:bounds.clone()};
   const views=TREE_ATLAS_COLUMNS*TREE_ATLAS_ROWS;
   if(defer){
     atlas.ready=(async()=>{
@@ -99,7 +99,9 @@ export function createTreeImpostorMaterial(atlas){
   material.alphaToCoverage=true;
   material.onBeforeCompile=shader=>patchTreeImpostorShader(shader,atlas);
   material.customProgramCacheKey=()=> 'lit-leafy-tree-array-v2';
-  patchTreeTransition(material,true);
+  const radius=atlas.radius??2.5;
+  const bounds=new THREE.Box3(atlas.center.clone().addScalar(-radius),atlas.center.clone().addScalar(radius));
+  patchTreeTransition(material,true,{bounds:atlas.bounds??bounds});
   return material;
 }
 

@@ -8,7 +8,7 @@ import { TREE_TRANSITION_SECONDS, stepTreeTransition, treeTransitionCoverage, pa
 
 function atlas(_renderer,tree){
   const sphere=tree.userData.model.bounds.getBoundingSphere(new THREE.Sphere());
-  return {color:{texture:new THREE.Texture()},normal:{texture:new THREE.Texture()},center:sphere.center,radius:sphere.radius};
+  return {color:{texture:new THREE.Texture()},normal:{texture:new THREE.Texture()},center:sphere.center,radius:sphere.radius,bounds:tree.userData.model.bounds.clone()};
 }
 
 test('each distant tree view has an isolated mip chain, including the smallest mip levels',()=>{
@@ -34,11 +34,12 @@ test('each distant tree view has an isolated mip chain, including the smallest m
     target.dispose();
   }
   assert.equal(renderer.getRenderTarget(),null);assert.equal(renderer.shadowMap.enabled,true);
+  assert.ok(result.bounds.isBox3,'near and cached representations share actual model bounds');
 });
 
 test('incremental forest construction preserves its exact layout and meshes while yielding between batches',async()=>{
   const terrain={height:()=>0},candidates=[{x:5,z:5,y:0,scale:1,rotation:0,seed:.3},{x:20,z:5,y:0,scale:1,rotation:.5,seed:.7}];
-  const options={createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas};
+  const options={createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas,cachedViews:true};
   const sync=createReferenceForest(terrain,candidates,options);let yields=0;
   const asyncForest=await createReferenceForestAsync(terrain,candidates,{...options,yieldWork:async()=>{yields++;}});
   assert.ok(yields>=REFERENCE_TREE_VARIANTS.length,'expensive templates and batches do not run in one long task');
@@ -69,8 +70,9 @@ test('deferred tree baking draws small batches and restores renderer state befor
 
 test('cached distant trees replace leaf work while keeping real shadow geometry and restoring near detail',()=>{
   const forest=createReferenceForest({height:()=>0},[],{createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,
-    scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas});
+    scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas,cachedViews:true});
   const object=forest.userData.treeObjects[0],camera=new THREE.PerspectiveCamera(),matrix=new THREE.Matrix4();
+  assert.equal(object.card.receiveShadow,false,'a flat cached view cannot sample shadows at the full crown surface');
   const shadows=forest.children.filter(node=>node.name==='Tree shadow silhouettes');
   const shadowMatrices=shadows.map(mesh=>mesh.instanceMatrix.array.slice());
   const settle=()=>{for(let i=0;i<90;i++)forest.userData.updateFoliage(camera,1/60);};
@@ -99,7 +101,7 @@ test('cached distant trees replace leaf work while keeping real shadow geometry 
 
 test('tree transitions progress smoothly in both directions, preserve shared coverage and never change shadows',()=>{
   const forest=createReferenceForest({height:()=>0},[],{createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,
-    scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas});
+    scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:atlas,cachedViews:true});
   const object=forest.userData.treeObjects[0],camera=new THREE.PerspectiveCamera();
   camera.position.set(0,1.65,4);camera.updateMatrixWorld();forest.userData.updateFoliage(camera);
   camera.position.set(0,24,100);camera.updateMatrixWorld();
@@ -124,7 +126,7 @@ test('tree transitions progress smoothly in both directions, preserve shared cov
   assert.ok(TREE_TRANSITION_SECONDS>=.6);
 });
 
-test('transition timing is frame-rate independent and both views use complementary stationary coverage masks',()=>{
+test('transition timing is frame-rate independent and uses a stable height boundary without pixel noise',()=>{
   let a=0,b=0;
   for(let i=0;i<18;i++)a=stepTreeTransition(a,true,1/60);
   for(let i=0;i<36;i++)b=stepTreeTransition(b,true,1/120);
@@ -135,13 +137,38 @@ test('transition timing is frame-rate independent and both views use complementa
     material.onBeforeCompile(shader);return shader;
   });
   for(const shader of shaders){
-    assert.ok(shader.fragmentShader.includes('floor(gl_FragCoord.xy)'));
+    assert.ok(!shader.fragmentShader.includes('gl_FragCoord'));
+    assert.ok(!shader.fragmentShader.includes('treeCoverageRank'));
+    assert.ok(shader.fragmentShader.includes('fwidth(vTreeLodHeight)'));
+    assert.ok(shader.fragmentShader.includes('if(vTreeLodFade<=0.0)'));
+    assert.ok(shader.fragmentShader.includes('if(vTreeLodFade>=1.0)'));
     assert.ok(!shader.fragmentShader.includes('uniform float time'));
   }
-  assert.ok(shaders[0].fragmentShader.includes('if(vTreeLodFade>treeCoverageRank)discard;'));
-  assert.ok(shaders[1].fragmentShader.includes('if(vTreeLodFade<=treeCoverageRank)discard;'));
+  assert.ok(shaders[0].fragmentShader.includes('float treeCoverage=1.0-treeCachedCoverage;'));
+  assert.ok(shaders[1].fragmentShader.includes('float treeCoverage=treeCachedCoverage;'));
   const material=createTreeImpostorMaterial({color:{texture:{}},normal:{texture:{}},center:new THREE.Vector3()});
   assert.equal(material.alphaToCoverage,true);
+});
+
+test('transition height stays attached to each tree under camera motion and nested leaf instancing',()=>{
+  const bounds=new THREE.Box3(new THREE.Vector3(-1,-.04,-1),new THREE.Vector3(1,5,1));
+  const treeMatrix=new THREE.Matrix4().compose(new THREE.Vector3(37,12,-48),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),.8),new THREE.Vector3(1.3,1.3,1.3));
+  const worldPoint=new THREE.Vector3(.4,3,.2).applyMatrix4(treeMatrix);
+  for(const position of [[0,1.65,4],[20,18,80],[-100,60,40]]){
+    const camera=new THREE.PerspectiveCamera();camera.position.set(...position);camera.lookAt(worldPoint);camera.updateMatrixWorld();
+    const viewPoint=worldPoint.clone().applyMatrix4(camera.matrixWorldInverse),view=camera.matrixWorldInverse.elements;
+    const worldY=new THREE.Vector3(view[4],view[5],view[6]).dot(viewPoint.sub(new THREE.Vector3(view[12],view[13],view[14])));
+    assert.ok(Math.abs((worldY-12)/1.3-3)<1e-12,'height does not move with the camera');
+  }
+  for(const instancedLeaves of [false,true]){
+    const material=new THREE.MeshStandardMaterial();patchTreeTransition(material,false,{bounds,instancedLeaves});
+    const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader};
+    material.onBeforeCompile(shader);
+    assert.equal(shader.vertexShader.includes('treeLodMatrix*=instanceMatrix'),!instancedLeaves,'leaf transforms must not replace the tree origin');
+    assert.ok(shader.vertexShader.includes('/5.040000;'));assert.equal(material.alphaToCoverage,true);
+    assert.ok(!shader.vertexShader.includes('--'),'negative model bounds must not emit a GLSL decrement operator');
+    assert.ok(material.alphaTest>0);assert.equal(material.transparent,false);assert.equal(material.depthWrite,true);
+  }
 });
 
 test('cached views have hysteresis and use the normal lighting/shadow pipeline with coverage-correct atlas edges',()=>{
@@ -156,4 +183,31 @@ test('cached views have hysteresis and use the normal lighting/shadow pipeline w
   assert.ok(shader.fragmentShader.includes('sampler2DArray treeColorAtlas,treeNormalAtlas'));
   assert.ok(shader.fragmentShader.includes('texture(treeColorAtlas,sampleUv)'));
   assert.ok(!shader.fragmentShader.includes('forestDither'));
+});
+
+test('default forest keeps a permanent 3D crown and trunk while only fine leaves change detail',()=>{
+  const forest=createReferenceForest({height:()=>0},[],{createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,
+    scale:1.15,referencePosition:{x:0,z:0},renderer:{},createAtlas:()=>{throw new Error('Default trees must not bake or swap flat cards');}});
+  const camera=new THREE.PerspectiveCamera(),object=forest.userData.treeObjects[0];
+  assert.equal(forest.userData.stableCanopy,true);assert.equal(forest.userData.impostorsEnabled,false);
+  assert.equal(forest.children.some(node=>node.name==='Cached leafy tree views'),false);
+  const snapshots=object.normalBatches.map(({batch})=>({batch,matrices:batch.instanceMatrix.array.slice(),version:batch.instanceMatrix.version}));
+  const crown=object.normalBatches.find(({batch})=>batch.name.endsWith('Forest canopy interior')).batch;
+  assert.ok(crown.material.map.isDataTexture);
+  assert.equal(crown.material.map.minFilter,THREE.LinearMipmapLinearFilter,'distant leaf marks are filtered instead of sparkling');
+  for(const distance of [4,40,12,400,6,80]){
+    camera.position.set(0,1.65,distance);camera.updateMatrixWorld();forest.userData.settleFoliage(camera);
+    assert.equal(object.impostor,false);
+    assert.equal(object.phase,distance>32?1:0,'off-screen views settle fully before display');
+    assert.equal(object.leaves.visible,distance<=32);
+    for(const {batch,matrices,version} of snapshots){
+      assert.deepEqual(batch.instanceMatrix.array,matrices,'solid crown cannot shrink, turn into a card, or disappear');
+      assert.equal(batch.instanceMatrix.version,version,'no repeated crown buffer uploads');
+      assert.ok(!batch.material.customProgramCacheKey().includes('stable-tree-lod'),'the crown material never fades with leaf detail');
+    }
+  }
+  const material=new THREE.MeshStandardMaterial();patchTreeTransition(material,false,{leafDetail:true,instancedLeaves:true});
+  const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader};material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('float treeCoverage=1.0-vTreeLodFade;'),'fine detail fades uniformly instead of cutting horizontally through the whole crown');
+  assert.equal(stepTreeTransition(0,true,1),1);assert.equal(stepTreeTransition(1,false,1),0);
 });

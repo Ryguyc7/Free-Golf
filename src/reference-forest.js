@@ -2,19 +2,29 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createOuterLeafShell, leafBuffers, applyLeafBuffers } from './forest-leaf-shell.js';
 import { createTreeAtlas, createTreeImpostorMaterial, TREE_DETAIL_ENTER, TREE_DETAIL_EXIT } from './tree-impostors.js';
-import { withTreeFade, patchTreeTransition, stepTreeTransition, treeTransitionCoverage } from './tree-lod-transition.js';
+import { withTreeFade, patchTreeTransition, stepTreeTransition, treeTransitionCoverage, TREE_TRANSITION_SECONDS } from './tree-lod-transition.js';
 import {treePlantingAllowed} from './tree-planting.js';
 import {yieldLoadingWork} from './loading-work.js';
+import {createTreeCanopyTexture} from './tree-canopy-texture.js';
 
 // Merge only separate wood/interior pieces. All visible trees retain the
 // original curved outer leaves and their normal crown.
-function prepareTemplate(tree){
+function prepareTemplate(tree,stableCanopy=false){
   for(const [name,parts] of [
     ['Forest trunk',tree.children.filter(node=>node.name==='Slender branching trunk')],
     ['Forest canopy interior',tree.children.filter(node=>node.name==='Solid leafy canopy interior')],
   ]){
-    const geometries=parts.map(part=>{part.updateMatrix();return part.geometry.clone().applyMatrix4(part.matrix);});
+    const geometries=parts.map(part=>{
+      // Keep a full, permanent crown under the fine leaf sprays. Only the
+      // broadleaf cores need expansion; pine boughs already fill their shape.
+      if(stableCanopy&&name==='Forest canopy interior'&&tree.userData.variant!=='pine')part.scale.multiplyScalar(1.16);
+      part.updateMatrix();return part.geometry.clone().applyMatrix4(part.matrix);
+    });
     const mesh=new THREE.Mesh(mergeGeometries(geometries),parts[0].material);
+    if(stableCanopy&&name==='Forest canopy interior'){
+      mesh.material.map=createTreeCanopyTexture([...tree.userData.variant].reduce((seed,c)=>Math.imul(seed,31)+c.charCodeAt(0),2731));
+      mesh.material.color.multiplyScalar(1.09);
+    }
     for(const geometry of geometries)geometry.dispose();
     mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;
     for(const part of parts){part.removeFromParent();part.geometry.dispose();}
@@ -60,17 +70,18 @@ export async function createReferenceForestAsync(terrain,candidates,options){
   do{step=build.next();if(!step.done)await yieldWork();}while(!step.done);
   return step.value;
 }
-function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,referencePosition,cups=null,renderer=null,createAtlas=createTreeAtlas,deferAtlas=false}){
+function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,referencePosition,cups=null,renderer=null,createAtlas=createTreeAtlas,deferAtlas=false,cachedViews=false}){
   const root=new THREE.Group();root.name='Three leafy tree varieties';
   const templates=[];
-  for(const variant of variants){templates.push(prepareTemplate(createTree({variant})));yield;}
+  for(const variant of variants){templates.push(prepareTemplate(createTree({variant}),!cachedViews));yield;}
   let atlases=null;
-  if(renderer){
+  if(renderer&&cachedViews){
     try{atlases=templates.map(template=>createAtlas(renderer,template,{defer:deferAtlas}));}
     catch(error){console.warn('Cached tree views unavailable; using the detailed trees.',error);}
   }
   const cards=atlases?.map(atlas=>({geometry:new THREE.PlaneGeometry(atlas.radius*2,atlas.radius*2),material:createTreeImpostorMaterial(atlas)}));
-  for(const template of templates)for(const mesh of template.children)patchTreeTransition(mesh.material);
+  for(const template of templates)for(const mesh of template.children)if(cachedViews||mesh.isInstancedMesh)patchTreeTransition(mesh.material,false,
+    {bounds:template.userData.model.bounds,instancedLeaves:mesh.isInstancedMesh,leafDetail:!cachedViews});
   const hooks=templates.map(template=>Object.fromEntries(template.children.map(mesh=>[mesh.name,{
     compile:mesh.material.onBeforeCompile,key:mesh.material.customProgramCacheKey,
   }])));
@@ -100,7 +111,9 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
     if(cards){
       const card=cards[members[0].record.variant],fade=new THREE.InstancedBufferAttribute(new Float32Array(members.length),1);
       const batch=new THREE.InstancedMesh(withTreeFade(card.geometry,fade),card.material,members.length);
-      batch.name='Cached leafy tree views';batch.receiveShadow=true;root.add(batch);
+      // Billboard depth is not the actual crown's surface. Sampling its own
+      // 3D crown shadows makes dark patches crawl even with a stationary view.
+      batch.name='Cached leafy tree views';batch.receiveShadow=false;root.add(batch);
       members.forEach((object,index)=>{
         object.tree.updateMatrix();batch.setMatrixAt(index,object.tree.matrix);
         object.card=batch;object.cardIndex=index;object.cardFade=fade;
@@ -114,7 +127,10 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
     for(const name of ['Forest trunk','Forest canopy interior']){
       const source=template.getObjectByName(name),fade=new THREE.InstancedBufferAttribute(new Float32Array(members.length),1);
       const batch=new THREE.InstancedMesh(withTreeFade(source.geometry,fade),source.material,members.length);
-      batch.name=`Normal tree batch: ${name}`;batch.receiveShadow=true;root.add(batch);
+      batch.name=`Normal tree batch: ${name}`;
+      // Broad, smooth crown lighting stays stable under moving cascades.
+      // The separate solid casters still put the complete tree on the ground.
+      batch.receiveShadow=cachedViews||name==='Forest trunk';root.add(batch);
       members.forEach((object,index)=>{
         object.tree.updateMatrix();batch.setMatrixAt(index,object.tree.matrix);
         const individual=object.tree.getObjectByName(name);individual.visible=false;
@@ -137,6 +153,7 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
   root.userData.layout={trees,rocks:[]};root.userData.treeObjects=objects;root.userData.atlases=atlases;
   root.userData.ready=Promise.all((atlases??[]).map(atlas=>atlas.ready));
   root.userData.impostorsEnabled=!!cards;
+  root.userData.stableCanopy=!cachedViews;
   root.userData.setImpostorsEnabled=enabled=>{root.userData.impostorsEnabled=!!cards&&enabled;};
   let detailDistance=TREE_DETAIL_EXIT;
   root.userData.setDetailQuality=quality=>{detailDistance={low:10,medium:20,high:TREE_DETAIL_EXIT}[quality]??TREE_DETAIL_EXIT;};
@@ -146,15 +163,15 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
       const {record}=object;
       bounds.copy(object.leaves.boundingSphere).applyMatrix4(object.leaves.matrixWorld);
       const distance=bounds.distanceToPoint(worldCamera);
-      const impostor=root.userData.impostorsEnabled&&distance>(object.impostor?detailDistance*TREE_DETAIL_ENTER/TREE_DETAIL_EXIT:detailDistance);
-      object.impostor=impostor;
-      const phase=object.lodReady?stepTreeTransition(object.phase,impostor,dt):(impostor?1:0);
+      const reduced=(!cachedViews||root.userData.impostorsEnabled)&&distance>(object.detailReduced?detailDistance*TREE_DETAIL_ENTER/TREE_DETAIL_EXIT:detailDistance);
+      object.detailReduced=reduced;object.impostor=!!cards&&reduced;
+      const phase=object.lodReady?stepTreeTransition(object.phase,reduced,dt):(reduced?1:0);
       if(!object.lodReady||phase!==object.phase){
         object.phase=phase;object.lodReady=true;
-        const coverage=treeTransitionCoverage(phase),normalVisible=phase<1,cachedVisible=phase>0;
-        object.leaves.visible=normalVisible;
+        const coverage=treeTransitionCoverage(phase),normalVisible=!cachedViews||phase<1,cachedVisible=cachedViews&&phase>0;
+        object.leaves.visible=phase<1;
         object.lodFade.setX(0,coverage);object.lodFade.needsUpdate=true;
-        for(const {batch,index,fade} of object.normalBatches){
+        for(const {batch,index,fade} of cachedViews?object.normalBatches:[]){
           batch.setMatrixAt(index,!normalVisible||object.coreHidden&&batch===object.batch?hidden:object.matrix);
           batch.instanceMatrix.needsUpdate=true;fade.setX(index,coverage);fade.needsUpdate=true;
         }
@@ -200,5 +217,8 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
       }
     }
   };
+  // Off-screen map views and loading previews must restore a settled player
+  // view before it is shown, rather than leaking a half-finished transition.
+  root.userData.settleFoliage=camera=>root.userData.updateFoliage(camera,TREE_TRANSITION_SECONDS);
   root.updateMatrixWorld(true);return root;
 }
