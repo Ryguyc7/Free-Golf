@@ -178,7 +178,7 @@ export class MultiplayerRooms{
         this.publish(room);
       }return this.snapshot(room);
     }
-    if(type==='cart-claim'||type==='cart-release'){
+    if(type==='cart-claim'||type==='cart-release'||type==='cart-water-reset'){
       if(!player.connected)throw new Error('Reconnect to use a cart.');
       cartAction(room,player,message);this.publish(room);return this.snapshot(room);
     }

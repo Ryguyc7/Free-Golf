@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GolfCartWaterRecovery,cartTouchesWater,CART_WATER_REPAIR_SECONDS} from '../src/golf-cart-water.js';
 import {GolfCartPhysics} from '../src/golf-cart-physics.js';
+import {GolfCart} from '../src/golf-cart.js';
 
 const terrain={height:()=>-4};
 const physics=(y=-1.5)=>({position:{x:4,y,z:12},vx:3,vy:-2,vz:5,speed:6,pushTime:.1,
@@ -50,4 +51,21 @@ test('a driven cart can leave shore and fall into water while pushing retains th
   const pushed=new GolfCartPhysics({terrain:shore,wheels,waterLevel:-1});
   for(let i=0;i<5*180;i++)pushed.step(1/180,{pushZ:1},false);
   assert.ok(pushed.position.z<3.2);
+});
+
+test('the actual cart integration disables physics then restores its original parking spot',()=>{
+  const shore={height:(x,z)=>z<4?0:-4,sample:()=>({slopeX:0,slopeZ:0})};
+  const wheels=[[-.443,-.9],[.443,-.9],[-.443,.9],[.443,.9]].map(([x,z])=>({x,z,radius:.235,front:z>0}));
+  const p=new GolfCartPhysics({terrain:shore,wheels,waterLevel:-1,waterDamage:true});
+  p.position={x:7,y:-2,z:9};p.vx=2;p.vz=3;
+  let toasts=0,cameraResets=0,trackBreaks=0;
+  const cart=Object.assign(Object.create(GolfCart.prototype),{physics:p,waterRecovery:new GolfCartWaterRecovery(),
+    waterRespawnVersion:0,terrain:shore,waterLevel:-1,driving:true,park:{x:0,z:0,yaw:.3},
+    effects:{breakTracks(){trackBreaks++;}},toast(){toasts++;},syncModel(){},syncRider(){},updateCamera(){cameraResets++;}});
+  cart.updateWater(.01);assert.equal(cart.waterRecovery.broken,true);assert.equal(toasts,1);
+  const stopped={...p.position};cart.step(.1,new Set(['KeyW']));assert.deepEqual(p.position,stopped);
+  cart.updateWater(CART_WATER_REPAIR_SECONDS);
+  assert.equal(cart.waterRecovery.broken,false);assert.equal(cart.waterRespawnVersion,1);
+  assert.equal(p.position.x,0);assert.equal(p.position.z,0);assert.equal(p.yaw,.3);assert.equal(p.speed,0);
+  assert.equal(cameraResets,1);assert.ok(trackBreaks>=2);
 });

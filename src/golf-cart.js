@@ -6,11 +6,13 @@ import { createGolfCartDriver } from './golf-cart-driver.js';
 import { createGolfCartBagStowage } from './golf-cart-bag.js';
 import { EYE_HEIGHT } from './club-pose.js';
 import { createRigidBallCollider } from './dynamic-ball-collision.js';
+import { GolfCartWaterRecovery } from './golf-cart-water.js';
 
 export class GolfCart{
   constructor({scene,terrain,waterLevel,obstacles,player,camera,avatar,parkingSpot=null,onEnter=()=>{},onExit=()=>{},toast=()=>{}}){
     Object.assign(this,{scene,terrain,waterLevel,obstacles,player,camera,avatar,onEnter,onExit,toast});
     this.parkingSpot=parkingSpot;
+    this.waterRecovery=new GolfCartWaterRecovery();this.waterRespawnVersion=0;
     this.driving=false;this.eligible=false;this.pushing=false;this.exitRequested=false;this.lookYaw=0;this.elevation=.36;
     this.destination=new THREE.Vector3();this.target=new THREE.Vector3();this.orientation=new THREE.Quaternion();this.matrix=new THREE.Matrix4();
     this.effects=new GolfCartEffects(terrain);scene.add(this.effects);
@@ -23,7 +25,7 @@ export class GolfCart{
     this.ready=loadGolfCartModel().then(model=>{
       this.model=model;scene.add(model.root);
       this.ballColliders=[model.chassis,...model.wheels.map(w=>w.spin)].map(createRigidBallCollider);
-      this.physics=new GolfCartPhysics({terrain,wheels:model.wheels,wheelbase:model.wheelbase,waterLevel,obstacles});
+      this.physics=new GolfCartPhysics({terrain,wheels:model.wheels,wheelbase:model.wheelbase,waterLevel,obstacles,waterDamage:true});
       this.bagStowage=createGolfCartBagStowage(avatar.bag,model.chassis);
       const {character,styling,seat,fit}=createGolfCartDriver(avatar.styling.style,model.chassis);
       this.driver=character;this.driverStyle=styling;this.fitDriver=fit;this.driverSeat=seat;seat.visible=false;
@@ -39,6 +41,7 @@ export class GolfCart{
   }
   interact(){
     if(!this.physics)return false;
+    if(this.waterRecovery.broken){this.toast('Cart flooded · Returning to spawn');return true;}
     if(this.driving){if(this.passenger)return this.exit();this.exitRequested=true;return true;}
     if(this.network&&!this.network.entering)return this.network.enter();
     if(!this.eligible)return false;
@@ -59,6 +62,7 @@ export class GolfCart{
   step(dt,keys){
     if(!this.physics)return;
     if(this.network&&!this.network.canSimulate())return;
+    if(this.waterRecovery.broken)return;
     this.syncModel();for(const collider of this.ballColliders)collider.capture();
     const input=golfCartInput(keys);
     const push=!this.driving&&this.eligible?golfCartPushInput(keys,this.player.position,this.physics.position):{pushX:0,pushZ:0};
@@ -103,22 +107,42 @@ export class GolfCart{
     if(!this.driving)return;
     const p=this.physics.position;this.player.position.set(p.x,p.y+.15,p.z);this.player.rotation.y=this.physics.yaw+Math.PI;
   }
+  recoverFromWater(){
+    this.physics.reset(this.park.x,this.park.z,this.park.yaw);
+    this.waterRespawnVersion++;this.finishWaterRecovery();
+  }
+  finishWaterRecovery(){
+    this.waterRecovery.reset();this.exitRequested=false;this.effects.breakTracks();
+    this.physics.yawRate=this.physics.rollVelocity=this.physics.pitchVelocity=0;
+    for(const wheel of this.physics.wheels)wheel.lastGround=wheel.ground;
+    this.syncModel();this.syncRider();if(this.driving)this.updateCamera(1);
+  }
+  updateWater(dt){
+    const event=this.waterRecovery.step(dt,this.physics,this.terrain,this.waterLevel,{
+      enabled:!this.network||this.network.canSimulate(),driving:this.driving&&!this.passenger,
+    });
+    if(event==='broken'){this.exitRequested=false;this.effects.breakTracks();this.toast('Cart flooded · Returning to spawn');}
+    if(event==='respawn'){
+      if(this.network)this.network.respawnFromWater();else this.recoverFromWater();
+    }
+  }
   update(dt,{active,canEnter=true,height=720}={}){
     if(!this.physics)return;
+    this.updateWater(dt);
     this.syncModel();
     this.syncRider();
-    this.model.headlights.setNightAmount(this.driving||this.network?.remoteDriver?(this.scene.userData.nightAmount??0):0);
+    this.model.headlights.setNightAmount(!this.waterRecovery.broken&&(this.driving||this.network?.remoteDriver)?(this.scene.userData.nightAmount??0):0);
     this.model.headlights.updateShadows(this.camera);
-    this.eligible=active&&canEnter&&!this.driving&&!this.network?.blocked&&Math.hypot(this.player.position.x-this.physics.position.x,this.player.position.z-this.physics.position.z)<2.7
+    this.eligible=active&&canEnter&&!this.waterRecovery.broken&&!this.driving&&!this.network?.blocked&&Math.hypot(this.player.position.x-this.physics.position.x,this.player.position.z-this.physics.position.z)<2.7
       &&Math.abs(this.player.position.y-this.physics.position.y)<1;
     this.prompt.hidden=!this.eligible;this.hud.hidden=!active||!this.driving;
     const promptText=this.network?.canRide?'C · Ride with golfer':this.pushing?'Pushing · Walk to keep pushing':'C · Drive cart · Hold Z to push';
     if(this.prompt.textContent!==promptText)this.prompt.textContent=promptText;
-    this.effects.update(this.network?dt:active?dt:0,this.physics,{enabled:this.driving||this.network?.remoteDriver||this.pushing||this.physics.pushTime>0,height});
+    this.effects.update(this.network?dt:active?dt:0,this.physics,{enabled:!this.waterRecovery.broken&&(this.driving||this.network?.remoteDriver||this.pushing||this.physics.pushTime>0),height});
     if(this.driving){
       this.avatar.body.visible=this.avatar.worldClubs.visible=false;this.avatar.bag.root.visible=this.avatar.equipmentAvailable!==false;
       (this.passenger?this.passengerStyle:this.driverStyle).update(active?dt:0);
-      this.speedLabel.textContent=`${Math.round(this.physics.speed*3.6)} km/h${this.exitRequested?' · Stopping':''}`;
+      this.speedLabel.textContent=this.waterRecovery.broken?'Engine flooded · Respawning…':`${Math.round(this.physics.speed*3.6)} km/h${this.exitRequested?' · Stopping':''}`;
       if(active)this.updateCamera(dt);
     }
   }
