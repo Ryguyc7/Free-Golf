@@ -1,12 +1,12 @@
 .club-loan-overlay { position:fixed; inset:0; z-index:40; display:grid; place-items:center; padding:24px; overflow:auto; background:#000000b8; color:#fff; font-family:var(--game-font); }
 .club-loan-overlay[hidden] { display:none; }
-.club-loan-panel { width:min(1030px,100%); max-height:calc(100dvh - 48px); overflow:auto; padding:24px; border-radius:16px; background:#11170cbb; animation:club-loan-appear .18s ease-out; }
+.club-loan-panel { width:min(1030px,100%); max-height:calc(100dvh - 48px); overflow:auto; padding:24px; animation:club-loan-appear .18s ease-out; }
 .club-loan-panel header { text-align:center; margin-bottom:22px; }
 .club-loan-panel header small { font-size:11px; opacity:.55; letter-spacing:1px; }
 .club-loan-panel h1 { display:block; margin:9px 0; font:700 32px var(--game-font); line-height:1.2; letter-spacing:0; color:#fff; -webkit-text-stroke:0; filter:none; }
 .club-loan-panel header p { font-size:13px; opacity:.7; margin:8px 0; }
 .club-loan-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
-.club-loan-card { padding:18px; border-radius:12px; background:#172014c9; }
+.club-loan-card { padding:18px; border-radius:12px; background:#000000a6; }
 .club-loan-card>small { display:block; font-size:12px; text-transform:uppercase; opacity:.65; }
 .club-loan-card img { display:block; height:145px; width:100%; object-fit:contain; margin:8px 0 10px; }
 .club-loan-card h2 { font:700 22px var(--game-font); margin:0 0 8px; }
@@ -15,7 +15,8 @@
 .club-loan-card .club-loan-tip { margin-top:16px; color:#ffffffa6; }
 .club-loan-tip strong { display:block; font-size:11px; color:#fff; margin-bottom:5px; }
 .club-loan-panel footer { text-align:center; margin-top:22px; }
-.club-loan-panel footer button { min-width:200px; min-height:48px; font-size:18px; background:#172014ed; }
+.club-loan-panel footer button { min-width:200px; min-height:48px; font-size:18px; background:#000000b8; }
+.club-loan-panel footer button:hover { background:#000000d9; }
 .club-loan-panel footer p { margin:12px 0 0; font-size:11px; opacity:.6; }
 body.club-loan-open #hud { visibility:hidden; }
 @keyframes club-loan-appear { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
