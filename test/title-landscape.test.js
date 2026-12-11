@@ -40,9 +40,9 @@ test('opening hazards have smooth banks, dry clear camera corridor, and a level 
     assert.ok(Math.abs(terrain.height(0,z))<1e-7,'fairway flight stays clear of hazards');
     assert.equal(terrain.sandWeight(0,z),0);
   }
-  assert.ok(TITLE_TEE.z-TITLE_TEE.length/2>-3,'tee lies in front of the sign');
+  assert.ok(TITLE_TEE.z>-3,'tee lies in front of the sign');
   assert.equal(terrain.height(TITLE_TEE.x,TITLE_TEE.z),0);
-  assert.equal(terrain.sandWeight(TITLE_TEE.x,TITLE_TEE.z),1,'short tee mesh replaces tall grass');
+  assert.equal(terrain.sandWeight(TITLE_TEE.x,TITLE_TEE.z),0,'shared tee turf handles its own short grass');
   for(let x=TITLE_POND.x-8;x<TITLE_POND.x+8;x+=.1){
     const a=terrain.sample(x,TITLE_POND.z),b=terrain.sample(x+.01,TITLE_POND.z);
     assert.ok(Number.isFinite(a.height)&&a.ny>.65,'rounded shallow pond instead of a cliff');

@@ -1,8 +1,11 @@
 import {CatmullRomCurve3,Vector3} from 'three';
 import {titleCameraLayout} from './title-layout.js';
+import {TITLE_TEE} from './title-landscape.js';
 
 export const TITLE_FLIGHT_SECONDS=12;
-export const TITLE_HOLE=Object.freeze({id:1,showBadge:false,x:0,z:72,radius:.16,depth:.38,poleRadius:.018,poleHeight:2.8});
+export const TITLE_HOLE=Object.freeze({id:1,showBadge:false,x:0,z:72,radius:.16,depth:.38,poleRadius:.018,poleHeight:2.8,
+  tee:TITLE_TEE,route:Object.freeze([TITLE_TEE,Object.freeze({x:0,z:72})]),width:5.5,greenScale:1,
+  bounds:Object.freeze({minX:-20,maxX:20,minZ:-10,maxZ:84})});
 
 // One continuous shot: lift away from the cup, follow the mown fairway,
 // then ease into the same responsive sign framing as the resting menu.

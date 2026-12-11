@@ -4,22 +4,24 @@ import { createOceanGeometry } from './ocean-geometry.js';
 import {createWaterSplash,WATER_SPLASH_RINGS_GLSL} from './water-splash.js';
 export { createOceanGeometry } from './ocean-geometry.js';
 
-export function createOcean(terrain,level){
+export function createOcean(terrain,level,{geometry=null,waveAmplitude=1,waveSpeed=1}={}){
   const root=new THREE.Group();root.name='Island ocean';
   const time={value:0},stride=terrain.segments+1;
   const heightMap=new THREE.DataTexture(terrain.heights,stride,stride,THREE.RedFormat,THREE.FloatType);
   heightMap.minFilter=heightMap.magFilter=THREE.NearestFilter;heightMap.needsUpdate=true;
   const material=new THREE.MeshStandardMaterial({color:'#43b6c5',roughness:.72,metalness:0,side:THREE.DoubleSide});
+  material.addEventListener('dispose',()=>heightMap.dispose());
   const night={value:0};
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,splash.userData.rippleUniforms);
-    Object.assign(shader.uniforms,{oceanTime:time,oceanNight:night,oceanHeightMap:{value:heightMap},oceanLevel:{value:level},oceanTerrainSize:{value:terrain.size},oceanHeightMapSize:{value:stride}});
-    shader.vertexShader=`uniform float oceanTime;varying vec3 vOceanWaveNormal;varying vec3 vOceanWorld;\n${WATER_NOISE_GLSL}\n${shader.vertexShader}`;
+    Object.assign(shader.uniforms,{oceanTime:time,oceanWaveAmplitude:{value:waveAmplitude},oceanWaveSpeed:{value:waveSpeed},oceanNight:night,oceanHeightMap:{value:heightMap},oceanLevel:{value:level},oceanTerrainSize:{value:terrain.size},oceanHeightMapSize:{value:stride}});
+    shader.vertexShader=`uniform float oceanTime,oceanWaveAmplitude,oceanWaveSpeed;varying vec3 vOceanWaveNormal;varying vec3 vOceanWorld;\n${WATER_NOISE_GLSL}\n${shader.vertexShader}`;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      float wave=waterWave(transformed.xz,oceanTime);
-      float slopeX=(waterWave(transformed.xz+vec2(.20,0.0),oceanTime)-wave)/.20;
-      float slopeZ=(waterWave(transformed.xz+vec2(0.0,.20),oceanTime)-wave)/.20;
+      float waveTime=oceanTime*oceanWaveSpeed;
+      float wave=waterWave(transformed.xz,waveTime)*oceanWaveAmplitude;
+      float slopeX=(waterWave(transformed.xz+vec2(.20,0.0),waveTime)*oceanWaveAmplitude-wave)/.20;
+      float slopeZ=(waterWave(transformed.xz+vec2(0.0,.20),waveTime)*oceanWaveAmplitude-wave)/.20;
       vOceanWaveNormal=mat3(modelMatrix)*normalize(vec3(-slopeX,1.0,-slopeZ));
       transformed.y+=wave;
     `).replace('#include <project_vertex>',`
@@ -61,9 +63,9 @@ export function createOcean(terrain,level){
     `);
   };
   material.customProgramCacheKey=()=> 'smooth-turquoise-ocean-v8-surface-ripples';
-  const water=new THREE.Mesh(createOceanGeometry(terrain.seed),material);
+  const water=new THREE.Mesh(geometry??createOceanGeometry(terrain.seed),material);
   water.position.y=level;root.add(water);
-  root.userData.surfaceHeight=(x,z)=>level+oceanWaveHeight(x,z,time.value);
+  root.userData.surfaceHeight=(x,z)=>level+oceanWaveHeight(x,z,time.value*waveSpeed)*waveAmplitude;
   const splash=createWaterSplash(root.userData.surfaceHeight);root.add(splash);
   root.userData.splash=(x,z,velocity)=>splash.userData.launch(x,z,velocity);
   root.userData.update=(dt,nightAmount=0)=>{
