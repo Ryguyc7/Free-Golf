@@ -51,8 +51,9 @@ export function createCourseShadows(scene,camera,maxTextureSize=2048){
   };
   const setup=()=>{observe(scene);scene.traverse(registerMaterials);};
   observe(scene);
-  let projection='';
+  let projection='',quality='high';
   const update=(viewCamera=camera)=>{
+    if(quality==='off')return;
     csm.camera=viewCamera;viewCamera.updateWorldMatrix(true,false);
     const next=`${viewCamera.fov},${viewCamera.aspect},${viewCamera.near},${viewCamera.far}`;
     if(next!==projection){csm.updateFrustums();projection=next;}
@@ -61,8 +62,20 @@ export function createCourseShadows(scene,camera,maxTextureSize=2048){
   const setLighting=state=>{
     csm.lightDirection.copy(state.lightDirection);
     for(const light of csm.lights){
-      light.color.copy(state.lightColor);light.intensity=state.lightIntensity;light.shadow.intensity=state.shadowIntensity;
+      light.color.copy(state.lightColor);light.intensity=state.lightIntensity;light.shadow.intensity=quality==='off'?0:state.shadowIntensity;
     }
   };
-  return {csm,setup,update,setLighting};
+  const setQuality=next=>{
+    if(next===quality)return;quality=next;
+    const size=Math.min(maxTextureSize,{off:512,low:512,medium:1024,high:2048}[quality]??1024);
+    for(const light of csm.lights){
+      const shadow=light.shadow;shadow.autoUpdate=quality!=='off';
+      // Off freezes shadow maps and removes their visual contribution. Keep
+      // the same lighting shader to avoid recompiling the whole course.
+      if(quality==='off')shadow.intensity=0;
+      if(shadow.mapSize.x!==size){shadow.map?.dispose();shadow.map=null;shadow.mapSize.set(size,size);shadow.needsUpdate=true;}
+      else if(!shadow.map)shadow.needsUpdate=true;
+    }
+  };
+  return {csm,setup,update,setLighting,setQuality};
 }

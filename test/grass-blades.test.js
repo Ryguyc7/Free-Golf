@@ -9,6 +9,16 @@ import { bunkerRadius, bunkerShader } from '../src/bunkers.js';
 const cups=[{x:0,z:0,radius:0}];
 const terrain={sample:(x,z)=>({height:x*.02+z*.01,nx:0,ny:1,nz:0})};
 
+test('lower grass settings draw fewer tufts while retaining uniform coverage and full-detail buffers',()=>{
+  const grass=createGrassBlades(cups,null,terrain),full=grass.count,buffer=grass.instanceMatrix.array;
+  grass.userData.setQuality('low');assert.equal(grass.count,full/4);assert.equal(grass.instanceMatrix.array,buffer);
+  const matrix=new THREE.Matrix4();let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(let i=0;i<grass.count;i++){grass.getMatrixAt(i,matrix);const p=matrix.elements;minX=Math.min(minX,p[12]);maxX=Math.max(maxX,p[12]);minZ=Math.min(minZ,p[14]);maxZ=Math.max(maxZ,p[14]);}
+  assert.ok(maxX-minX>62&&maxZ-minZ>62,'low detail still covers every side of the same patch');
+  grass.userData.setQuality('off');assert.equal(grass.visible,false);assert.equal(grass.count,0);
+  grass.userData.setQuality('high');assert.equal(grass.visible,true);assert.equal(grass.count,full);assert.equal(grass.instanceMatrix.array,buffer);
+});
+
 test('sand has no rooted blades and clips overhanging grass in every detail layer and lip fringe',()=>{
   const {terrain,holes}=createCourse(73,'island'),grass=createGrassBlades(holes,null,terrain),matrix=new THREE.Matrix4();
   const surface=bunkerShader(terrain,{surfaceOnly:true});

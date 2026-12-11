@@ -145,6 +145,7 @@ export function createGrassGround(renderer,cup={x:0,z:0,radius:0},turfUniforms=n
   const blades=createGrassBlades(cups,turfUniforms,terrain,cliffs,{deferInitialization:deferGrass});ground.add(blades);
   ground.userData.prepare=blades.userData.prepare;
   ground.userData.setWeather=state=>blades.userData.setWeather(state);
+  ground.userData.setGrassQuality=quality=>blades.userData.setQuality(quality);
   if(terrain?.pondBankPatches?.length){
     const patchGeometry=createPondBankGeometry(terrain,geometry);
     cliffs.attach(patchGeometry);cliffRough.attach(patchGeometry);

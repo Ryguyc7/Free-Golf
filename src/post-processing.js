@@ -9,6 +9,7 @@ import { createDroneFilter } from './drone-filter.js';
 import { createPowerUpFilter } from './power-up-filter.js';
 import { createUnderwaterView } from './underwater-view.js';
 import {compileForRenderTarget} from './render-warmup.js';
+import {createRenderSizeQueue} from './render-size-queue.js';
 
 export function createPostProcessing(renderer,scene,camera){
   const size=renderer.getSize(new THREE.Vector2());
@@ -82,11 +83,17 @@ export function createPostProcessing(renderer,scene,camera){
     droneFilter.resize(width,height);
   };
   resize(size.x,size.y);
+  const renderSize=createRenderSizeQueue(renderer,resize);
+  let renderStats={calls:0,triangles:0};
   return {render:(dt,viewScene=scene,viewCamera=camera)=>{
+    renderSize.flush();
     underwater.update(dt,viewCamera,grade.uniforms.nightAmount.value);
     powerUpFilter.update(dt);droneFilter.update(dt);renderPass.scene=viewScene;renderPass.camera=viewCamera;
-    powerUpFilter.render(viewCamera,()=>underwater.render(viewScene,()=>composer.render(dt)));
-  },resize,setPreset,setDroneView:droneFilter.setActive,
+    const autoReset=renderer.info.autoReset;renderer.info.autoReset=false;renderer.info.reset();
+    try{powerUpFilter.render(viewCamera,()=>underwater.render(viewScene,()=>composer.render(dt)));
+      renderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
+    }finally{renderer.info.autoReset=autoReset;}
+  },get stats(){return renderStats;},resize,requestResolution:renderSize.request,setPreset,setBloom:enabled=>{bloom.enabled=!!enabled;},setDroneView:droneFilter.setActive,
     compileScene:()=>compileForRenderTarget(renderer,scene,camera,composer.readBuffer),
     dispose(){for(const pass of composer.passes)pass.dispose?.();composer.dispose();},
     setWaterSurface:underwater.setSurface,

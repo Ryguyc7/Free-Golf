@@ -97,7 +97,13 @@ export function createRainEffects(scene,terrain,waterLevel){
     for(let j=0;j<3;j++){spray.setMatrixAt(i*3+j,transform.matrix);spraySeeds[(i*3+j)*2]=dropSeed;}
   }
   const mod=(n,d)=>((n%d)+d)%d;
-  return {root,update(dt,camera,state,wind,{night=0,carts=[]}={}){
+  let quality='high',dropCount=COUNT;
+  return {root,setQuality(value){
+    quality=value;dropCount=quality==='off'?0:quality==='low'?2500:COUNT;geometry.instanceCount=dropCount;
+    splashes.count=quality==='high'?SPLASHES:60;spray.count=splashes.count*3;
+    if(!dropCount)root.visible=false;
+  },update(dt,camera,state,wind,{night=0,carts=[]}={}){
+    if(!dropCount){root.visible=false;return;}
     camera.getWorldPosition(focus);const fallStep=dt*(12+10*state.storm);uniforms.rainFall.value+=fallStep;
     uniforms.rainDrift.value.x=(uniforms.rainDrift.value.x+wind.x*dt*.65)%64000;uniforms.rainDrift.value.y=(uniforms.rainDrift.value.y+wind.z*dt*.65)%64000;
     uniforms.rainFocus.value.copy(focus);uniforms.rainWind.value.set(wind.x,wind.z);
@@ -118,7 +124,7 @@ export function createRainEffects(scene,terrain,waterLevel){
     impactCredit=Math.min(18,impactCredit+dt*(90+360*state.rain));
     // Emit at the same positions and crossing times as the falling GPU drops,
     // rather than scattering unrelated ripple animations over the ground.
-    for(let i=0;i<COUNT;i++){
+    for(let i=0;i<dropCount;i++){
       if(impactCredit<1)break;
       const s=i*4,dropSeed=seeds[s+3];if(dropSeed>uniforms.rainAmount.value)continue;
       const x=focus.x+mod(seeds[s]*64+uniforms.rainDrift.value.x-focus.x+32,64)-32;

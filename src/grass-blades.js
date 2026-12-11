@@ -58,7 +58,13 @@ export function createGrassBlades(cups,turfUniforms,terrain,cliffs=null,{deferIn
     await prepareLayer(camera,yieldWork);
     for(const layer of others)await layer.userData.prepare(camera,yieldWork);
   };
-  near.add(...others);near.userData.setWeather=state=>{breeze.amount.value=reducedMotion?0:1+(state.storm??0)*2.5;};return near;
+  near.add(...others);near.userData.setWeather=state=>{breeze.amount.value=reducedMotion?0:1+(state.storm??0)*2.5;};
+  near.userData.setQuality=quality=>{
+    near.visible=quality!=='off';
+    const density={off:0,low:.25,medium:.55,high:1}[quality]??1;
+    for(const layer of [near,...others])layer.userData.setDensity(density);
+  };
+  return near;
 }
 
 function createGrassLayer(cups,turfUniforms,terrain,{side:SIDE,perCell:PER_CELL,cellSize,widthScale,detail,breeze,cliffs,deferInitialization,...fade}){
@@ -122,6 +128,7 @@ function createGrassLayer(cups,turfUniforms,terrain,{side:SIDE,perCell:PER_CELL,
   const programKey=`extended-grass-v9-${detail}-${cups.length}-${!!turfUniforms}-${terrain?.fairwayEnd?.z}-${terrain?.fairwayEnd?.transition}-${JSON.stringify(terrain?.bunkers??[])}`;
   material.customProgramCacheKey=()=>programKey;
   const mesh=new THREE.InstancedMesh(geometry,material,SIDE*SIDE*PER_CELL);
+  mesh.userData.setDensity=fraction=>{mesh.count=SIDE*SIDE*Math.max(0,Math.min(PER_CELL,Math.ceil(PER_CELL*fraction)));};
   mesh.name=far?'Distant grass to 200 m':simple?'Middle blended grass':'Dense blended grass';mesh.frustumCulled=false;mesh.receiveShadow=true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   let uploaded=false;mesh.instanceMatrix.onUpload(()=>{uploaded=true;});
@@ -132,7 +139,10 @@ function createGrassLayer(cups,turfUniforms,terrain,{side:SIDE,perCell:PER_CELL,
   const work=createGrassWorkQueue(SIDE,(cellX,cellZ)=>{
       for(let n=0;n<PER_CELL;n++){
       const slotX=(cellX%SIDE+SIDE)%SIDE,slotZ=(cellZ%SIDE+SIDE)%SIDE;
-      const index=(slotZ*SIDE+slotX)*PER_CELL+n;
+      // Store one tuft from every cell before storing the next tuft layer.
+      // Reducing the draw count now thins grass uniformly across the course,
+      // with no new meshes, allocations or empty strips at lower settings.
+      const index=n*SIDE*SIDE+slotZ*SIDE+slotX;
       const x=(cellX+random(cellX,cellZ,n*4))*cellSize,z=(cellZ+random(cellX,cellZ,n*4+1))*cellSize;
       const tee=terrain?.fairwayOnly?teeBoxWeight(x,z):0;
       const weights=terrain?.fairwayOnly?{rough:0,fairway:1-tee,green:tee}:grassSurfaceWeights(x,z,cups,terrain?.fairwayEnd);
@@ -171,9 +181,9 @@ function createGrassLayer(cups,turfUniforms,terrain,{side:SIDE,perCell:PER_CELL,
       for(const channel of ['r','g','b'])color[channel]=palette.rough[channel]*weights.rough+palette.fairway[channel]*weights.fairway
         +palette.green[channel]*(weights.green-teeTint)+palette.tee[channel]*teeTint;
       color.multiplyScalar((.95+variation*.045)*mowing.shade(x,z,weights.fairway));mesh.setColorAt(index,color);
-      if(n===0&&uploaded){
-        mesh.instanceMatrix.addUpdateRange(index*16,PER_CELL*16);
-        mesh.instanceColor.addUpdateRange(index*3,PER_CELL*3);
+      if(uploaded){
+        mesh.instanceMatrix.addUpdateRange(index*16,16);
+        mesh.instanceColor.addUpdateRange(index*3,3);
       }
       }
   });

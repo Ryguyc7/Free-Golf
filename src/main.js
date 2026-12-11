@@ -121,10 +121,13 @@ import { createGroundskeeperObjective } from './groundskeeper-objective.js';
 import './groundskeeper-dialogue.css';
 import { createCourseShadows } from './course-shadows.js';
 import { createRenderDistance } from './render-distance.js';
+import {createMinimap} from './minimap.js';
 import { DroneRangefinder } from './rangefinder.js';
 import { createRangefinderHud } from './rangefinder-ui.js';
 import {createLoadingStages,trackLoadingAssets,yieldLoadingWork} from './loading-work.js';
 import {AdaptiveResolution} from './adaptive-resolution.js';
+import {createGraphicsSettings,GraphicsFramePacer} from './graphics-settings.js';
+import {createGraphicsSettingsUI} from './graphics-settings-ui.js';
 import {collectWorldResources,disposeWorldResources,disposeWorldResourcesAsync} from './world-runtime.js';
 import {prepareWorldFocus} from './world-focus.js';
 import {warmSpawnViews,waitForGpu} from './render-warmup.js';
@@ -166,7 +169,12 @@ try {
   throw new Error('WebGL unavailable');
 }
 trackCanvas();renderer.worldAssets??=new Map();
-const adaptiveResolution=new AdaptiveResolution(devicePixelRatio);
+const graphics=createGraphicsSettings({storage:clubStorage,hardware:{cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
+  maxTextureSize:renderer.capabilities.maxTextureSize,maxSamples:renderer.capabilities.maxSamples,width:innerWidth,height:innerHeight},onChange:value=>applyGraphics(value)});
+let graphicsOptions=graphics.value,graphicsUI=null;
+const graphicsPacer=new GraphicsFramePacer();
+const graphicsRatio=value=>Math.max(.5,Math.min(1.5,Math.min(devicePixelRatio,1)*value.resolutionScale));
+const adaptiveResolution=new AdaptiveResolution(graphicsRatio(graphicsOptions),{minRatio:.5,targetFps:graphicsOptions.frameLimit===30?30:60});
 renderer.setPixelRatio(adaptiveResolution.ratio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -551,6 +559,8 @@ $('club-select').disabled=!startingClubs.available;
 setClub(adminEquipment.enabled?adminEquipment.currentClub:'driver',{initialize:true});
 gameHud=createGameHud({onSelectClub:setClub,clubUnlocks:clubAccess,clubOrder:availableClubOrder(),variants:startingClubs.displayVariants});
 gameHud.setClub(clubId);
+const minimap=createMinimap({course,scenery:scenery?.userData.layout,rocks:cliffOutcrops.userData.obstacles,storage:clubStorage,yieldWork:yieldLoadingWork});
+onCleanup(()=>minimap.destroy());
 clubVariantPicker=createClubVariantPicker({anchor:$('club-select'),equipment:startingClubs,access:clubAccess,getClub:()=>clubId,onChange:refreshEquipment});
 onCleanup(()=>clubVariantPicker.destroy());
 function showPlaygroundEntrance(){
@@ -1066,8 +1076,21 @@ function syncRenderDistance(){
   renderDistanceInput.value=String(renderDistance.value);
   $('render-distance-output').value=`${renderDistance.value} m`;
 }
-renderDistanceInput.addEventListener('input',()=>{renderDistance.set(renderDistanceInput.value);syncRenderDistance();});
+renderDistanceInput.addEventListener('input',()=>graphics.set('renderDistance',Number(renderDistanceInput.value)));
 syncRenderDistance();
+function applyGraphics(value){
+  const previous=graphicsOptions;graphicsOptions=value;
+  courseShadows.setQuality(value.shadowQuality);ground.userData.setGrassQuality(value.grassQuality);
+  scenery?.userData.setDetailQuality?.(value.treeQuality);postProcessing.setBloom(value.bloom);rainEffects.setQuality(value.weatherEffects);
+  renderDistance.set(value.renderDistance);syncRenderDistance();
+  if(adaptiveResolution.max!==graphicsRatio(value)||previous.frameLimit!==value.frameLimit||previous.dynamicResolution!==value.dynamicResolution){
+    adaptiveResolution.reset(graphicsRatio(value),{minRatio:.5,targetFps:value.frameLimit===30?30:60});
+    postProcessing.requestResolution(adaptiveResolution.ratio,innerWidth,innerHeight);
+  }
+  graphicsUI?.sync(value);
+}
+graphicsUI=createGraphicsSettingsUI({root:visualSelect.closest('.option-section-content'),graphics});
+applyGraphics(graphicsOptions);onCleanup(()=>graphicsUI.destroy());
 const cycleInput=$('day-night-cycle'),timeInput=$('time-of-day'),timeOutput=$('time-of-day-output');
 function changeSharedEnvironment(patch){
   if(!multiplayerRoom)return false;
@@ -1320,6 +1343,9 @@ function updateVisuals(dt){
   const faceDegrees=Math.round(THREE.MathUtils.radToDeg(faceAngle));
   $('face-angle').textContent=Math.abs(faceDegrees)<1?'Square':`${faceDegrees>0?'Open':'Closed'} ${Math.abs(faceDegrees)}°`;
   gameHud.update({camera,clubMotion,ball,hole:cups[targetHole]});
+  minimap.update({dt,player,ball:showNetworkBall?ball:null,hole:cups[targetHole],
+    players:multiplayer.state?.players,localId:multiplayer.auth?.playerId,carts:golfCart?.enabled?golfCart.carts:[],
+    visible:active&&!customization.active&&!rangefinder.active&&!groundskeeper?.state.active&&!clubLoan.active});
   $('swing-hint').textContent=waterRecovery.active?(waterShot?'WATER · RETURNING TO YOUR LAST SHOT':'WATER · RETURNING TO THE TEE'):shotCamera.active?(playWithCarts?'SPACE · RETURN TO YOUR SHOT':'SPACE · STOP FOLLOWING'):'HOLD LMB TO SWING';
   $('swing-hint').hidden=!waterRecovery.active&&!shotCamera.active&&shot>0;
   if(!startingClubs.available){
@@ -1337,8 +1363,14 @@ function updateVisuals(dt){
   updateWindIndicator(wind,viewHeading);
 }
 function frame(now,{warmup=false,draw=true}={}){
+  if(!warmup&&!graphicsPacer.ready(now,active?graphicsOptions.frameLimit:Math.min(graphicsOptions.frameLimit||60,60))){animationFrame=requestAnimationFrame(frame);return;}
   const frameStart=performance.now(),frameMs=now-lastTime;
-  const fps=warmup?null:fpsCounter.tick(now);if(fps!==null)fpsLabel.textContent=`${fps} FPS`;
+  const fps=warmup?null:fpsCounter.tick(now);if(fps!==null){
+    fpsLabel.textContent=`${fps} FPS`;
+    graphicsUI?.updateStats({fps,ratio:renderer.getPixelRatio()/Math.min(devicePixelRatio,1)});
+    canvas.dataset.graphics=JSON.stringify({mode:graphicsOptions.mode,tier:graphicsOptions.tier,fps,pixelRatio:renderer.getPixelRatio(),
+      ...postProcessing.stats,shadows:graphicsOptions.shadowQuality,grass:graphicsOptions.grassQuality});
+  }
   const dt=warmup?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
   const powerAdvance=active&&!groundskeeper?.state.active&&!customization.active&&!clubLoan.active;
   if(powerUpSlot.step(dt,{advance:powerAdvance}))toast('Power-up finished');
@@ -1428,8 +1460,9 @@ function frame(now,{warmup=false,draw=true}={}){
     if(spawnFrameCount%30===0)canvas.dataset.spawnFrames=JSON.stringify({frames:spawnFrameCount,maxCpuMs:Math.round(spawnMaxCpuMs*100)/100,maxIntervalMs:Math.round(spawnMaxIntervalMs*100)/100,newPrograms:spawnLatePrograms});
   }
   if(!warmup&&recordResumeFrame){canvas.dataset.resumeFrameMs=(performance.now()-frameStart).toFixed(2);recordResumeFrame=false;}
-  const nextRatio=warmup?null:adaptiveResolution.sample(frameMs,performance.now()-frameStart,{active:active&&!document.hidden});
-  if(nextRatio!==null){renderer.setPixelRatio(nextRatio);renderer.setSize(innerWidth,innerHeight);postProcessing.resize(innerWidth,innerHeight);}
+  if(!warmup)graphics.sample(frameMs,{active:active&&!document.hidden&&spawnFrameCount>=120});
+  const nextRatio=warmup?null:adaptiveResolution.sample(frameMs,performance.now()-frameStart,{active:graphicsOptions.dynamicResolution&&active&&!document.hidden});
+  if(nextRatio!==null)postProcessing.requestResolution(nextRatio,innerWidth,innerHeight);
   if(!warmup&&!loadingFramePresented){loadingFramePresented=true;window.golfLoading.ready();onReady();}
   if(!warmup)animationFrame=requestAnimationFrame(frame);
 }
@@ -1449,13 +1482,15 @@ if(multiplayerRound)$('pause-home').title='Leave this multiplayer room and retur
 if(multiplayerRoom){$('course-map').disabled=true;$('ball-tee').disabled=true;$('practice-putt').disabled=$('practice-bunker').disabled=true;}
 if(multiplayerRoom){roomVoice=roomProximityVoice(multiplayer);voiceUI=createProximityVoiceUI({voice:roomVoice,controlsParent:multiplayerUI.voiceParent,isPlaying:()=>active&&!customization.active&&!multiplayerUI.active&&!$('settings').open});}
 onCleanup(()=>{multiplayerUI.destroy();multiplayerWorld.destroy();multiplayerCarts?.destroy();voiceUI?.destroy();});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(adaptiveResolution.ratio,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);postProcessing.resize(innerWidth,innerHeight);});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();postProcessing.requestResolution(Math.min(adaptiveResolution.ratio,devicePixelRatio),innerWidth,innerHeight);});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();$('error').hidden=false;$('error').textContent='The graphics context was interrupted. Reload to return to the range.';});
 // Apply the entrance view after all startup positioning, including returns
 // from a round, so later setup cannot replace it with a ball-address view.
 showPlaygroundEntrance();
 await loadingStages.next('Finishing models and textures…');
 await Promise.all([loadingAssets.wait(),golfCart?.ready,scenery?.userData.ready,document.fonts?.ready]);
+await loadingStages.next('Preparing the hole map…');
+await minimap.prepare(cups[targetHole]);
 await loadingStages.next('Preparing grass…');
 await ground.userData.prepare(camera);
 await loadingStages.next('Warming up graphics…');

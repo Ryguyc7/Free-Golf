@@ -9,6 +9,14 @@ function view(){
   return {scene,camera,shadows:createCourseShadows(scene,camera)};
 }
 
+test('shadow quality changes map resolution and can stop all repeated shadow rendering without changing sunlight',()=>{
+  const {shadows}=view();shadows.setQuality('low');
+  assert.ok(shadows.csm.lights.every(light=>light.shadow.mapSize.x===512));
+  shadows.setQuality('off');shadows.setLighting({lightDirection:new THREE.Vector3(0,-1,0),lightColor:new THREE.Color('#fff'),lightIntensity:2,shadowIntensity:.8});
+  assert.ok(shadows.csm.lights.every(light=>light.intensity===2&&light.shadow.intensity===0&&light.shadow.autoUpdate===false));
+  shadows.setQuality('medium');assert.ok(shadows.csm.lights.every(light=>light.shadow.mapSize.x===1024&&light.shadow.autoUpdate));
+});
+
 test('near and distant course shadow regions cover the ground during elevated ball follow',()=>{
   const {scene,camera,shadows}=view();shadows.update();scene.updateMatrixWorld(true);
   assert.equal(shadows.csm.maxFar,300);assert.equal(shadows.csm.fade,true);

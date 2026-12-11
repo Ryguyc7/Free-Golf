@@ -8,6 +8,7 @@ import {createReferenceForestAsync} from './reference-forest.js';
 import {titleCameraLayout} from './title-layout.js';
 import {createTitleFlight,TITLE_HOLE,TITLE_FLIGHT_SECONDS} from './title-flight.js';
 import {createFlagHole} from './flag-hole.js';
+import {createGraphicsSettings} from './graphics-settings.js';
 import {createTitleTerrain,createTitleTreeLayout} from './title-landscape.js';
 import {trackLoadingAssets,yieldLoadingWork} from './loading-work.js';
 import {waitForGpu} from './render-warmup.js';
@@ -15,9 +16,12 @@ import {collectWorldResources,disposeWorldResources} from './world-runtime.js';
 
 export async function createTitleScene(canvas,{width,height,progress=()=>{},reducedMotion=false}){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  renderer.worldAssets=new Map();renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio??1,1.25));
+  let storage;try{storage=globalThis.localStorage;}catch{}
+  const graphics=createGraphicsSettings({storage,hardware:{cores:globalThis.navigator?.hardwareConcurrency,memory:globalThis.navigator?.deviceMemory,
+    maxTextureSize:renderer.capabilities.maxTextureSize,maxSamples:renderer.capabilities.maxSamples,width,height}}).value;
+  renderer.worldAssets=new Map();renderer.setPixelRatio(Math.max(.5,Math.min(globalThis.devicePixelRatio??1,1)*graphics.resolutionScale));
   renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=graphics.shadowQuality!=='off';renderer.shadowMap.type=THREE.PCFShadowMap;
   const assets=trackLoadingAssets(THREE.DefaultLoadingManager);
   const scene=new THREE.Scene();scene.name='Forest title screen';
   const light=sampleDayNight((16.5-6)/24);
@@ -49,9 +53,11 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{},redu
   const forest=await createReferenceForestAsync(terrain,trees,{createTree:createReferenceTree,variants:REFERENCE_TREE_VARIANTS,
     scale:REFERENCE_TREE_SCALE,referencePosition:{x:18,z:-14},renderer,deferAtlas:true});
   forest.name='Title forest';scene.add(forest);await forest.userData.ready;
+  forest.userData.setDetailQuality(graphics.treeQuality);
   progress('Preparing the fairway…');await yieldLoadingWork();
   const ground=createGrassGround(renderer,[TITLE_HOLE],null,terrain,{deferGrass:true});
   ground.name='Title fairway and rough';scene.add(ground);
+  ground.userData.setGrassQuality(graphics.grassQuality);
   await ground.userData.prepare(camera,yieldLoadingWork);await assets.wait();assets.destroy();
   scene.updateMatrixWorld(true);forest.userData.updateFoliage(camera,1);
   // Warm both the opening and final views while loading covers the canvas.

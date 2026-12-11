@@ -138,13 +138,15 @@ function* buildReferenceForest(terrain,candidates,{createTree,variants,scale,ref
   root.userData.ready=Promise.all((atlases??[]).map(atlas=>atlas.ready));
   root.userData.impostorsEnabled=!!cards;
   root.userData.setImpostorsEnabled=enabled=>{root.userData.impostorsEnabled=!!cards&&enabled;};
+  let detailDistance=TREE_DETAIL_EXIT;
+  root.userData.setDetailQuality=quality=>{detailDistance={low:10,medium:20,high:TREE_DETAIL_EXIT}[quality]??TREE_DETAIL_EXIT;};
   root.userData.updateFoliage=(camera,dt=1/60)=>{
     camera.getWorldPosition(worldCamera);cameraLocal.copy(worldCamera);root.worldToLocal(cameraLocal);
     for(const object of objects){
       const {record}=object;
       bounds.copy(object.leaves.boundingSphere).applyMatrix4(object.leaves.matrixWorld);
       const distance=bounds.distanceToPoint(worldCamera);
-      const impostor=root.userData.impostorsEnabled&&distance>(object.impostor?TREE_DETAIL_ENTER:TREE_DETAIL_EXIT);
+      const impostor=root.userData.impostorsEnabled&&distance>(object.impostor?detailDistance*TREE_DETAIL_ENTER/TREE_DETAIL_EXIT:detailDistance);
       object.impostor=impostor;
       const phase=object.lodReady?stepTreeTransition(object.phase,impostor,dt):(impostor?1:0);
       if(!object.lodReady||phase!==object.phase){

@@ -221,6 +221,7 @@ function finishReferenceScenery(forest,layout,terrain,cups,rocks){
   root.name='Leafy course forest and rocks';
   root.add(forest);root.userData.layout.trees=forest.userData.layout.trees;
   root.userData.updateFoliage=forest.userData.updateFoliage;
+  root.userData.setDetailQuality=forest.userData.setDetailQuality;
   root.userData.ready=forest.userData.ready;
   return root;
 }

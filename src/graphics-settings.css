@@ -1,0 +1,11 @@
+#settings .graphics-settings { display:grid; gap:10px; margin-bottom:14px; }
+#settings .graphics-settings label { margin:0; }
+#settings .graphics-settings label:not(.checkbox) { display:grid; grid-template-columns:1fr minmax(130px,.75fr); align-items:center; gap:16px; font-size:14px; }
+#settings .graphics-settings select { width:100%; min-height:38px; padding:8px 10px; border:1px solid #ffffff26; border-radius:9px; background:#000000b8; color:#fff; font:500 13px var(--game-font); }
+#settings .graphics-settings select option { color:#fff; background:#202020; }
+#settings .graphics-settings .checkbox { font-size:13px; line-height:1.5; }
+#settings .graphics-settings p { margin:0; color:#ffffffa8; font:500 12px/1.5 var(--game-font); }
+#settings .graphics-settings [data-status] { color:#ead9a8; }
+#settings .graphics-settings .menu-button { margin-top:4px; min-height:42px; border:0; border-radius:10px; background:#000000b8; font-size:14px; }
+#settings .graphics-settings .menu-button:hover { background:#242424ed; }
+@media(max-width:420px){#settings .graphics-settings label:not(.checkbox){grid-template-columns:1fr;gap:6px}}
