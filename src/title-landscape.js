@@ -33,5 +33,9 @@ export function createTitleTreeLayout(terrain){
   // Keep the sign and the short foreground fairway clear, with nearby trees
   // framing its sides rather than obscuring the title.
   for(const side of [-1,1])for(let i=0;i<32;i++)plant(side*(13+random()*30),-10+random()*29);
+  // Continue the forest along the approach without planting in the fairway.
+  for(const side of [-1,1])for(let row=0;row<13;row++)for(let column=0;column<3;column++){
+    plant(side*(13+column*7+random()*4),20+row*5.4+(random()-.5)*3);
+  }
   return trees;
 }

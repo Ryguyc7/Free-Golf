@@ -4,12 +4,13 @@ import './title-screen.css';
 
 export async function showTitleScreen({window:win=window,onStart}){
   const doc=win.document,loading=doc.getElementById('loading-screen');
-  const canvas=doc.createElement('canvas');canvas.id='title-canvas';canvas.setAttribute('aria-label','Free Golf wooden sign in a forest with a fairway');
+  const canvas=doc.createElement('canvas');canvas.id='title-canvas';canvas.setAttribute('aria-label','A golf hole and fairway leading to the Free Golf wooden sign');
   const controls=doc.createElement('section');controls.className='title-controls';controls.setAttribute('aria-label','Main menu');
   const button=doc.createElement('button');button.type='button';button.className='title-start';button.textContent='Click to start';button.disabled=true;controls.append(button);
   const blackout=doc.createElement('div');blackout.className='title-blackout';blackout.setAttribute('aria-hidden','true');
   doc.body.replaceChildren(...(loading?[loading]:[]),canvas,controls,blackout);doc.body.className='title-screen';
-  const title=await createTitleScene(canvas,{width:win.innerWidth,height:win.innerHeight,progress:win.golfLoading?.progress});
+  const title=await createTitleScene(canvas,{width:win.innerWidth,height:win.innerHeight,progress:win.golfLoading?.progress,
+    reducedMotion:win.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
   let frame,previous=performance.now(),destroyed=false;
   const draw=now=>{if(destroyed)return;title.draw(Math.min(.05,(now-previous)/1000));previous=now;frame=win.requestAnimationFrame(draw);};
   frame=win.requestAnimationFrame(draw);

@@ -16,7 +16,7 @@ test('title hills preserve the level sign clearing and have smoothly varying tur
 
 test('the denser title forest sits on its hills and keeps the foreground clear',()=>{
   const terrain=createTitleTerrain(),trees=createTitleTreeLayout(terrain);
-  assert.ok(trees.length>1000&&trees.length<1200);
+  assert.ok(trees.length>1100&&trees.length<1300);
   assert.deepEqual(trees,createTitleTreeLayout(terrain));
   for(const tree of trees){
     assert.equal(tree.y,terrain.height(tree.x,tree.z));

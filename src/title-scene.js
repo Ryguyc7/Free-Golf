@@ -6,12 +6,14 @@ import {sampleDayNight} from './day-night-cycle.js';
 import {createReferenceTree,REFERENCE_TREE_VARIANTS,REFERENCE_TREE_SCALE} from './reference-tree.js';
 import {createReferenceForestAsync} from './reference-forest.js';
 import {titleCameraLayout} from './title-layout.js';
+import {createTitleFlight,TITLE_HOLE,TITLE_FLIGHT_SECONDS} from './title-flight.js';
+import {createFlagHole} from './flag-hole.js';
 import {createTitleTerrain,createTitleTreeLayout} from './title-landscape.js';
 import {trackLoadingAssets,yieldLoadingWork} from './loading-work.js';
 import {waitForGpu} from './render-warmup.js';
 import {collectWorldResources,disposeWorldResources} from './world-runtime.js';
 
-export async function createTitleScene(canvas,{width,height,progress=()=>{}}){
+export async function createTitleScene(canvas,{width,height,progress=()=>{},reducedMotion=false}){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.worldAssets=new Map();renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio??1,1.25));
   renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -21,9 +23,14 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{}}){
   const light=sampleDayNight((16.5-6)/24);
   scene.background=light.horizon.clone();scene.fog=new THREE.Fog(light.horizon,70,185);
   const camera=new THREE.PerspectiveCamera(42,width/height,.05,650);
+  let elapsed=0,flight;
+  const placeCamera=()=>{
+    const view=flight.sample(elapsed);camera.position.copy(view.position);
+    camera.lookAt(view.target);camera.updateMatrixWorld(true);
+  };
   const resize=(w,h)=>{
-    const layout=titleCameraLayout(w,h);camera.aspect=layout.aspect;camera.fov=layout.fov;
-    camera.position.copy(layout.position);camera.lookAt(layout.target.x,layout.target.y,layout.target.z);
+    flight=createTitleFlight(w,h,{reducedMotion});
+    const layout=titleCameraLayout(w,h);camera.aspect=layout.aspect;camera.fov=layout.fov;placeCamera();
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.setSize(w,h);
   };resize(width,height);
   const sky=createSky();sky.userData.setEnvironment(light);sky.position.copy(camera.position);scene.add(sky);
@@ -35,6 +42,7 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{}}){
   sun.shadow.bias=-.0001;sun.shadow.normalBias=.015;sun.shadow.intensity=.65;
   scene.add(sun,sun.target);
   const terrain=createTitleTerrain();
+  const hole=createFlagHole(TITLE_HOLE);scene.add(hole.root);
   const sign=createTeeTitleSign(scene,terrain);sign.position.set(0,0,-3);sign.rotation.set(0,0,0);
   progress('Growing the forest…');await yieldLoadingWork();
   const trees=createTitleTreeLayout(terrain);
@@ -42,12 +50,25 @@ export async function createTitleScene(canvas,{width,height,progress=()=>{}}){
     scale:REFERENCE_TREE_SCALE,referencePosition:{x:18,z:-14},renderer,deferAtlas:true});
   forest.name='Title forest';scene.add(forest);await forest.userData.ready;
   progress('Preparing the fairway…');await yieldLoadingWork();
-  const ground=createGrassGround(renderer,[{x:0,z:70,radius:0}],null,terrain,{deferGrass:true});
+  const ground=createGrassGround(renderer,[TITLE_HOLE],null,terrain,{deferGrass:true});
   ground.name='Title fairway and rough';scene.add(ground);
   await ground.userData.prepare(camera,yieldLoadingWork);await assets.wait();assets.destroy();
   scene.updateMatrixWorld(true);forest.userData.updateFoliage(camera,1);
+  // Warm both the opening and final views while loading covers the canvas.
+  // No shader compilation is deferred until the sign enters the frame.
+  const finalView=titleCameraLayout(width,height);
+  camera.position.copy(finalView.position);camera.lookAt(finalView.target.x,finalView.target.y,finalView.target.z);
+  camera.updateMatrixWorld(true);forest.userData.updateFoliage(camera,1);
+  await renderer.compileAsync(scene,camera);renderer.render(scene,camera);
+  placeCamera();forest.userData.updateFoliage(camera,1);
+  await ground.userData.prepare(camera,yieldLoadingWork);
   await renderer.compileAsync(scene,camera);renderer.render(scene,camera);await waitForGpu(renderer);
-  const draw=dt=>{sky.userData.update(dt);renderer.render(scene,camera);};
+  const draw=dt=>{
+    const moving=!reducedMotion&&elapsed<TITLE_FLIGHT_SECONDS;
+    elapsed+=dt;placeCamera();sky.position.copy(camera.position);
+    if(moving){forest.userData.updateFoliage(camera,dt);hole.update(elapsed,{x:1,z:.3,speed:1.8},dt);}
+    sky.userData.update(dt);renderer.render(scene,camera);
+  };
   return {scene,camera,resize(w,h){resize(w,h);sky.position.copy(camera.position);forest.userData.updateFoliage(camera,1);},draw,
     destroy(){
       disposeWorldResources(collectWorldResources(scene));ground.userData.cliffs?.dispose();
