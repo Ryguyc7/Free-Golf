@@ -2,6 +2,9 @@
 #pause-menu .pause-main > h2 { margin-bottom:12px; }
 #pause-menu .pause-secondary-action { justify-self:center; min-height:32px; margin-top:10px; padding:6px 18px; background:transparent; color:#ffffffa8; font-size:14px; }
 #pause-menu .pause-secondary-action:hover { color:#fff; background:#00000066; }
+#pause-menu .pause-home-action { justify-self:stretch; margin-top:24px; min-height:44px; padding:10px 16px; border-radius:10px; background:#000000b8; color:#fff7df; font:600 15px var(--game-font); }
+#pause-menu .pause-home-action:hover { background:#242424ed; color:#fff; }
+#pause-menu .pause-home-action:focus-visible { outline:3px solid #fff7df; outline-offset:4px; }
 #settings .pause-option-action { width:100%; min-height:40px; padding:10px 14px; margin:4px 0; border:0; border-radius:10px; background:#000000d9; color:#fff; font:600 14px var(--game-font); }
 #settings .pause-option-action:hover { background:#242424ed; }
 #settings .pause-option-action[hidden] { display:none; }

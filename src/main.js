@@ -863,8 +863,21 @@ $('play').addEventListener('click',enterRange);
 $('pause-resume').addEventListener('click',enterRange);
 $('retry-breakfast').addEventListener('click',()=>retryLastShot('breakfast'));
 $('retry-mulligan').addEventListener('click',()=>retryLastShot('mulligan'));
-$('pause-home').hidden=!!round;
-$('pause-home').addEventListener('click',()=>{if(round)return;newBall();showPlaygroundEntrance();enterRange();});
+$('pause-home').addEventListener('click',async()=>{
+  golfCart.exit({force:true});
+  if(multiplayer.playing){
+    $('pause-home').disabled=true;
+    try{
+      await multiplayer.leave();
+      const url=new URL(location.href);url.searchParams.set('map','island');
+      for(const key of ['mp','join','hole','holes','nine','admin'])url.searchParams.delete(key);
+      tabCloseGuard.setEnabled(false);navigate(url.href);
+    }catch(error){$('pause-home').disabled=false;toast(error.message);}
+    return;
+  }
+  if(selectedMap!=='island'){switchMap('island');return;}
+  showPlaygroundEntrance();enterRange();
+});
 canvas.addEventListener('click',()=>{if(groundskeeper?.state.active){advanceKeeperDialogue();return;}if(!capturedMouse&&!$('settings').open&&!customization.active)enterRange();});
 document.addEventListener('pointerlockchange',()=>{
   capturedMouse=document.pointerLockElement===canvas;
@@ -1431,7 +1444,8 @@ multiplayerWorld=createMultiplayerWorld({client:multiplayer,scene,camera,player,
   canSettle:()=>!waterRecovery.active&&!drowningFade.active&&!shotCamera.active,
   onTurn:()=>{swinging=false;clubMotion.release();if(shotCamera.active)shotCamera.reset();shotOrigin=null;},
   onNavigate:href=>{tabCloseGuard.setEnabled(false);navigate(href);},onError:message=>toast(message)});
-if(multiplayerRoom)for(const id of ['pause-admin','pause-course','pause-home','retry-breakfast','retry-mulligan'])$(id).hidden=true;
+if(multiplayerRoom)for(const id of ['pause-admin','pause-course','retry-breakfast','retry-mulligan'])$(id).hidden=true;
+if(multiplayerRound)$('pause-home').title='Leave this multiplayer room and return to the playground';
 if(multiplayerRoom){$('course-map').disabled=true;$('ball-tee').disabled=true;$('practice-putt').disabled=$('practice-bunker').disabled=true;}
 if(multiplayerRoom){roomVoice=roomProximityVoice(multiplayer);voiceUI=createProximityVoiceUI({voice:roomVoice,controlsParent:multiplayerUI.voiceParent,isPlaying:()=>active&&!customization.active&&!multiplayerUI.active&&!$('settings').open});}
 onCleanup(()=>{multiplayerUI.destroy();multiplayerWorld.destroy();multiplayerCarts?.destroy();voiceUI?.destroy();});

@@ -10,7 +10,9 @@ export function createPauseLayout({pause,hud,settings,onResume}){
   const sections=[...settings.querySelectorAll('.option-section')];
   const content=title=>sections.find(section=>section.querySelector('summary')?.textContent.trim()===title)?.querySelector('.option-section-content');
   const fullscreen=document.getElementById('fullscreen-toggle');fullscreen.classList.add('pause-option-action');content('Graphics')?.append(fullscreen);
-  for(const id of ['pause-course','pause-home']){const button=document.getElementById(id);button.classList.add('pause-option-action');content('Course & practice')?.append(button);}
+  const course=document.getElementById('pause-course');course.classList.add('pause-option-action');content('Course & practice')?.append(course);
+  const home=document.getElementById('pause-home');home.classList.add('pause-home-action');
+  document.getElementById('pause-main').append(home);
   document.getElementById('pause-credits').hidden=true;
   const admin=document.getElementById('pause-admin');admin.classList.add('pause-secondary-action');
   let retryKey='';
