@@ -3,7 +3,7 @@ import './power-up-ui.css';
 export function createPowerUpUI(slot,{parent=document.getElementById('hud'),onUse=()=>{},onPick=()=>{}}={}){
   const root=document.createElement('div');root.className='power-up-hud';
   const button=document.createElement('button');button.type='button';button.className='power-up-slot';
-  button.innerHTML='<span class="power-up-icon"><img alt=""></span><span class="power-up-label"><small>POWER-UP</small><b></b><span class="power-up-status"></span></span><span class="power-up-tip" role="tooltip"></span>';
+  button.innerHTML='<span class="power-up-icon"><img alt=""></span><span class="power-up-label"><b></b><span class="power-up-status"></span></span><span class="power-up-tip" role="tooltip"></span>';
   const image=button.querySelector('img'),name=button.querySelector('b'),status=button.querySelector('.power-up-status'),tip=button.querySelector('.power-up-tip');
   button.addEventListener('click',onUse);root.append(button);parent.append(root);
   const prompt=document.createElement('button');prompt.type='button';prompt.className='game-interact keeper-interact power-up-prompt';prompt.hidden=true;prompt.addEventListener('click',onPick);document.body.append(prompt);

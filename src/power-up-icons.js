@@ -1,9 +1,79 @@
+// Shared, resolution-independent item illustrations in the game's palette.
+const defs=`<defs>
+<linearGradient id="green" x2="1" y2=".5"><stop stop-color="#70b784"/><stop offset=".48" stop-color="#32855f"/><stop offset="1" stop-color="#185d46"/></linearGradient>
+<linearGradient id="gold" x2=".8" y2="1"><stop stop-color="#f3d38a"/><stop offset="1" stop-color="#bc8e47"/></linearGradient>
+<linearGradient id="cream" x2="1" y2=".7"><stop stop-color="#fff0c9"/><stop offset="1" stop-color="#ceba8d"/></linearGradient>
+<linearGradient id="tobacco" x2=".2" y2="1"><stop stop-color="#c99861"/><stop offset=".5" stop-color="#a7794d"/><stop offset="1" stop-color="#795235"/></linearGradient>
+<linearGradient id="cap" x2=".6" y2="1"><stop stop-color="#db9779"/><stop offset=".5" stop-color="#c67c64"/><stop offset="1" stop-color="#9c584b"/></linearGradient>
+<linearGradient id="sage" x2="1" y2=".6"><stop stop-color="#a8b28b"/><stop offset=".5" stop-color="#84966d"/><stop offset="1" stop-color="#5b7155"/></linearGradient>
+<linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#b0c773"/><stop offset=".5" stop-color="#88a759"/><stop offset="1" stop-color="#5f8448"/></linearGradient>
+</defs>`;
 const artwork={
-  beer:'<g transform="rotate(14 32 32)"><path fill="#07865b" d="M27 7h10l2 16q0 4 6 8 4 4 4 10v14q0 6-6 6H21q-6 0-6-6V41q0-6 4-10 5-4 6-8z"/><path fill="#32a276" d="M28 12h3l-2 14q-1 4-5 8l-3 6h-3q1-6 6-11 3-4 4-17"/><rect fill="#e0b84d" x="25" y="4" width="14" height="6" rx="2"/><ellipse fill="#c8a52e" cx="32" cy="44" rx="11" ry="14"/><ellipse fill="#e9e5c9" cx="32" cy="44" rx="8" ry="10"/><path fill="#20282a" d="M19 41l26-3v8l-26 3z"/></g>',
-  cigar:'<g transform="rotate(-32 32 32)"><rect fill="#9d6d40" x="7" y="25" width="49" height="15" rx="7"/><rect fill="#b6a071" x="25" y="25" width="11" height="15" rx="2"/><path fill="#633e2b" d="M49 25q12 7 0 15z"/><path stroke="#d3b79b" stroke-width="3" fill="none" d="M54 21q-6-6 0-12"/></g>',
-  cigarette:'<g transform="rotate(-32 32 32)"><rect fill="#eadfc3" x="7" y="28" width="48" height="10" rx="4"/><path stroke="#c69a5e" stroke-width="10" d="M12 33h12"/><path stroke="#b56345" stroke-width="7" d="M52 30v6"/><path stroke="#cfcbb3" stroke-width="3" fill="none" d="M55 23q-8-8 0-15"/></g>',
-  mushroom:'<path fill="#ddcc9e" d="M27 26h12l6 29q-13 9-25 0z"/><path fill="#b96f60" d="M7 31q1-25 25-26 24 1 25 26-26 13-50 0"/><g fill="#ecdfb8"><ellipse cx="20" cy="23" rx="5" ry="4"/><ellipse cx="37" cy="14" rx="4" ry="3"/><ellipse cx="46" cy="28" rx="4" ry="3"/></g>',
-  weed:'<path fill="#839b64" d="M32 48Q13 42 9 32q16 0 20 9Q12 23 17 14q12 6 15 24Q27 11 32 3q9 10 3 35 6-21 16-24 5 14-16 27 13-11 21-9-4 14-21 16l-1 12h-4z"/>',
-  coffee:'<path fill="none" stroke="#b99976" stroke-width="6" d="M43 26h8q11 13-7 19"/><path fill="#ccb797" d="M14 24h32l-3 28q-13 9-26 0z"/><ellipse fill="#624938" cx="30" cy="24" rx="16" ry="5"/><path fill="none" stroke="#c8cbb4" stroke-width="3" stroke-linecap="round" d="M23 16q-5-5 0-10m12 10q-5-5 0-10"/>',
+  beer:`<g transform="rotate(12 48 48)">
+    <path d="M38 14h20l1 21c0 7 13 11 13 23v20c0 6-4 9-10 9H34c-6 0-10-3-10-9V58c0-12 13-16 13-23z" fill="url(#green)"/>
+    <rect x="36" y="8" width="24" height="9" rx="3" fill="url(#gold)"/>
+    <path d="M40 21v13c0 11-11 13-11 24v16" fill="none" stroke="#b1d4a4" stroke-opacity=".65" stroke-width="4"/>
+    <ellipse cx="48" cy="63" rx="17" ry="20" fill="url(#gold)"/>
+    <ellipse cx="48" cy="63" rx="12" ry="15" fill="url(#cream)" stroke="none"/>
+    <path d="m30 61 35-6 2 11-35 6z" fill="#34493b" stroke="none"/>
+    <path d="m41 57 7-9 6 7-7 7z" fill="#f9e6aa" stroke="none"/>
+    <path d="M39 11h15" stroke="#ffedb6" stroke-width="2"/>
+  </g>`,
+  cigar:`<g transform="translate(48 48) rotate(-32) scale(.88) translate(-48 -48)">
+    <path d="M20 39h57c8 0 11 4 11 10s-3 10-11 10H20c-8 0-11-4-11-10s3-10 11-10Z" fill="url(#tobacco)"/>
+    <path d="M21 43h50" stroke="#e3b784" stroke-opacity=".65" stroke-width="3"/>
+    <path d="m24 57 11-16m24 17 11-17" stroke="#6c4b35" stroke-opacity=".45" stroke-width="1.8"/>
+    <path d="M40 39h16v20H40z" fill="url(#gold)"/>
+    <path d="M43 40h10v18H43z" fill="#f0dfb8" stroke="none"/>
+    <ellipse cx="48" cy="49" rx="4" ry="5" fill="#738259" stroke="#b79855" stroke-width="1.5"/>
+    <path d="M80 40c5 1 8 4 8 9s-3 8-8 9Z" fill="#817b6b"/>
+    <path d="M80 43v12" stroke="#d78f59" stroke-width="2"/>
+    <path d="M82 32c-9-9 7-10 1-21" fill="none" stroke="#e4dbc5" stroke-width="3.4"/>
+  </g>`,
+  cigarette:`<g transform="translate(48 48) rotate(-32) scale(.88) translate(-48 -48)">
+    <rect x="10" y="43" width="76" height="15" rx="6.5" fill="url(#cream)"/>
+    <path d="M17 43h14v15H17c-5 0-7-3-7-7.5s2-7.5 7-7.5Z" fill="url(#gold)"/>
+    <path d="M30 44v13" stroke="#b88c52" stroke-width="1.5"/>
+    <path d="M38 47h35" stroke="#fff8df" stroke-width="3"/>
+    <path d="M79 43h2c4 0 6 3 6 7.5S85 58 81 58h-2Z" fill="#8d897c"/>
+    <path d="M78 45v11" stroke="#d89065" stroke-width="2"/>
+    <path d="M82 36c-9-9 7-12 1-23" fill="none" stroke="#e4dbc5" stroke-width="3.4"/>
+  </g>`,
+  mushroom:`
+    <path d="M39 43h19c-3 12 1 21 6 32 3 9-4 13-17 13-12 0-20-3-17-11 5-13 9-21 9-34Z" fill="url(#cream)"/>
+    <path d="M45 60c-2 9-7 16-7 20" stroke="#fff3d5" stroke-width="4" fill="none"/>
+    <path d="M12 48C14 24 28 10 48 10s35 14 38 38c-16 13-56 15-74 0Z" fill="url(#cap)"/>
+    <path d="M13 48c18 10 54 10 72 0-4 12-56 20-72 0Z" fill="#d6ba91"/>
+    <path d="M21 32c5-9 12-14 21-16" fill="none" stroke="#edb495" stroke-width="3"/>
+    <g fill="#f7e6bf" stroke="none"><ellipse cx="31" cy="36" rx="8" ry="6" transform="rotate(-20 31 36)"/><ellipse cx="52" cy="24" rx="6" ry="4.5"/><ellipse cx="67" cy="39" rx="7" ry="5.5"/><ellipse cx="49" cy="47" rx="4" ry="3"/></g>`,
+  weed:`<g transform="translate(48 70)">
+    <path d="M0 0c-16 2-28-5-36-19 18-2 30 6 36 19Z" fill="url(#leaf)"/>
+    <path d="M0 0c-20-8-28-23-26-43 17 8 24 23 26 43Z" fill="url(#leaf)"/>
+    <path d="M0 0c-13-15-13-40 0-61 13 21 13 46 0 61Z" fill="url(#leaf)"/>
+    <path d="M0 0c2-20 9-35 26-43 2 20-6 35-26 43Z" fill="url(#leaf)"/>
+    <path d="M0 0c6-13 18-21 36-19C28-5 16 2 0 0Z" fill="url(#leaf)"/>
+    <path d="M0 0c-5 11-15 15-25 12C-18 3-10-1 0 0Zm0 0c10-1 18 3 25 12C15 15 5 11 0 0Z" fill="#78994f"/>
+    <g fill="none" stroke="#c7d58c" stroke-width="1.7"><path d="M0-52V0m-22-35L0 0m22-35L0 0m-29-16L0 0m29-16L0 0"/></g>
+    <path d="M0-1v17" fill="none" stroke="#a9b76e" stroke-width="4"/>
+  </g>`,
+  coffee:`
+    <path d="M68 36h6c19 0 21 29 1 32h-8v-9h6c10-1 9-14 0-14h-5Z" fill="url(#sage)"/>
+    <path d="M18 33h52l-4 41c-1 8-9 12-22 12s-22-4-23-12Z" fill="url(#sage)"/>
+    <path d="M26 46l2 24c0 5 2 7 6 8" fill="none" stroke="#c6ceb0" stroke-width="3"/>
+    <ellipse cx="44" cy="34" rx="26" ry="9" fill="url(#cream)"/>
+    <ellipse cx="44" cy="34" rx="21" ry="5.5" fill="#624738" stroke="none"/>
+    <path d="M34 33c3-4 17-2 17 1s-11 4-13 1c-1-2 5-3 7-1" fill="none" stroke="#d4b98d" stroke-width="1.7"/>
+    <circle cx="44" cy="61" r="12" fill="url(#cream)" stroke="none"/>
+    <ellipse cx="44" cy="61" rx="4.5" ry="7" transform="rotate(30 44 61)" fill="#8a6547" stroke="none"/>
+    <path d="m46 55-4 12" stroke="#c9a47a" stroke-width="1.2"/>
+    <path d="M34 19c-7-7 5-7 0-15m20 15c-7-7 5-7 0-15" fill="none" stroke="#e4dbc5" stroke-width="3.4"/>`,
 };
-export function powerUpIcon(id){return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${artwork[id]??'<path d="M20 32h24M32 20v24" fill="none" stroke="#bcc5ad" stroke-width="4" stroke-linecap="round"/>'}</svg>`)}`;}
+const cache=new Map();
+export function powerUpIcon(id){
+  const key=Object.hasOwn(artwork,id)?id:'empty';
+  if(!cache.has(key)){
+    const art=artwork[key]??'<path d="M28 48h40M48 28v40" fill="none" stroke="#c7cbb8" stroke-width="5"/>';
+    cache.set(key,`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">${defs}<g stroke="#383b30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`)}`);
+  }
+  return cache.get(key);
+}
