@@ -2,7 +2,7 @@ import './pause-layout.css';
 
 export function createPauseLayout({pause,hud,settings,onResume}){
   const retries=pause.querySelector('.shot-retries'),breakfast=document.getElementById('retry-breakfast'),mulligan=document.getElementById('retry-mulligan');
-  retries.classList.add('shot-retry-hud');retries.hidden=true;hud.append(retries);
+  retries.classList.add('shot-retry-hud');retries.hidden=true;hud.querySelector('.shot-corner').prepend(retries);
   document.getElementById('retry-info').hidden=true;
   for(const [button,key,tip] of [[breakfast,'B','Replay the opening tee shot without a stroke.'],[mulligan,'M','Replay your last shot without a stroke. Once per round.']]){
     button.dataset.key=key;button.setAttribute('aria-keyshortcuts',key);button.title=`${tip} Press ${key}.`;
