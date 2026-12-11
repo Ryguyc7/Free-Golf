@@ -3,6 +3,7 @@ import {publicAsset} from './public-asset.js';
 import { applyPlayerLook } from './camera-look.js';
 import { createTabCloseGuard } from './tab-close-guard.js';
 import { bindFullscreenToggle } from './fullscreen.js';
+import {bindCredits} from './credits.js';
 import {bindPauseAdmin,adminHoleUrl,isAdminHoleVisit,adminRoundStorage} from './admin-holes.js';
 import {createAdminEquipment} from './admin-equipment.js';
 import './shot-corner.css';
@@ -96,11 +97,23 @@ import {BeerControls} from './beer-controls.js';
 import {createPowerUpStand} from './power-up-stand.js';
 import {createPowerUpUI} from './power-up-ui.js';
 import {createPowerUpUseAnimation} from './power-up-use.js';
+import {createMouthSmoking} from './power-up-smoking.js';
+import {BALL_TYPE_IDS} from './ball-types.js';
+import {createResetConfirmation} from './reset-confirmation.js';
+import {multiplayerClient as resetRoomClient} from './multiplayer-client.js';
+import './reset-confirmation.css';
+import {multiplayerClient} from './multiplayer-client.js';
+import {createMultiplayerUI} from './multiplayer-ui.js';
+import {createMultiplayerWorld} from './multiplayer-world.js';
+import {RoomEnvironmentTimeline} from './multiplayer-environment.js';
+import {createMultiplayerCarts} from './multiplayer-carts.js';
+import {roomProximityVoice} from './multiplayer-voice.js';
+import {createProximityVoiceUI} from './proximity-voice-ui.js';
 import { createSleepingGroundskeeper } from './groundskeeper.js';
 import { createGroundskeeperDialogue } from './groundskeeper-dialogue.js';
 import { createGroundskeeperServices } from './groundskeeper-services.js';
 import { StartingClubs } from './starting-clubs.js';
-import { STARTER_CLUB_IDS,applyClubVariantAppearance } from './club-variants.js';
+import { STARTER_CLUB_IDS,applyClubVariantAppearance,rollStarterClubSet } from './club-variants.js';
 import { createClubLoanUI } from './club-loan-ui.js';
 import { createClubVariantPicker } from './club-variant-picker.js';
 import { createGroundskeeperObjective } from './groundskeeper-objective.js';
@@ -120,6 +133,15 @@ export async function startGame({renderer:sharedRenderer=null,navigate,trackCanv
 const cleanups=[],onCleanup=callback=>cleanups.push(callback);
 const tabCloseGuard=createTabCloseGuard(window);
 const loadingStages=createLoadingStages({loading}),loadingAssets=trackLoadingAssets(THREE.DefaultLoadingManager);
+const multiplayer=multiplayerClient();await multiplayer.restore();
+const multiplayerRoom=multiplayer.state;
+const multiplayerRound=multiplayer.playing?multiplayerRoom:null;
+const roomEnvironment=multiplayerRoom?new RoomEnvironmentTimeline():null;
+let multiplayerUI=null,multiplayerWorld=null,multiplayerCarts=null;
+let roomDiagnosticsElapsed=0;
+let lastNetworkBallState='';
+let voiceUI=null,roomVoice=null;
+const voiceHead=new THREE.Vector3(),voiceForward=new THREE.Vector3(),voiceUp=new THREE.Vector3(0,1,0),voiceFacing=new THREE.Quaternion();
 let gameReady=false;
 let recordResumeFrame=false;
 let spawnFrameCount=0,spawnMaxCpuMs=0,spawnMaxIntervalMs=0,spawnLatePrograms=0,spawnLastPrograms=0;
@@ -159,6 +181,7 @@ scene.add(sky);
 const skyPosition = new THREE.Vector3();
 const ambientLight=new THREE.HemisphereLight('#efdce0','#626746',1.10);scene.add(ambientLight);
 const player = new THREE.Group();
+if(multiplayerRoom)player.uuid=multiplayer.auth.playerId;
 scene.add(player);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 950);
 camera.position.y = EYE_HEIGHT;
@@ -173,16 +196,17 @@ const weather=new WeatherCycle({type:savedWeather.type,automatic:savedWeather.au
 let roundStorage;try{roundStorage=sessionStorage;}catch{}
 const adminEquipment=createAdminEquipment(new StartingClubs({storage:roundStorage}),{storage:roundStorage});
 const startingClubs=adminEquipment.equipment;
-const adminCourse=isAdminHoleVisit(location.href);
-const courseRoundStorage=adminCourse?adminRoundStorage(roundStorage):roundStorage;
+if(multiplayerRoom&&!startingClubs.collected){startingClubs.variants=rollStarterClubSet();startingClubs.collected=true;startingClubs.save();}
+const adminCourse=!multiplayerRoom&&isAdminHoleVisit(location.href);
+const courseRoundStorage=multiplayerRoom?null:adminCourse?adminRoundStorage(roundStorage):roundStorage;
 archiveSavedRound(roundStorage,clubStorage,ISLAND_ROUND_KEY);
-const requestedMap=courseMapId(new URL(location.href).searchParams.get('map')??'island');
+const requestedMap=multiplayerRoom?(multiplayerRound?'course18':'island'):courseMapId(new URL(location.href).searchParams.get('map')??'island');
 const selectedMap=requestedMap==='course18'&&!startingClubs.collected&&!adminCourse?'island':requestedMap;
 if(selectedMap!==requestedMap){
   const url=new URL(location.href);url.searchParams.set('map',selectedMap);url.searchParams.delete('hole');history.replaceState(history.state,'',url.href);
 }
 await loadingStages.next('Building the course…');
-const course=createCourse(undefined,selectedMap,{holeIndex:islandHoleFromUrl(location.href),roundLength:islandRoundLength(location.href),roundStart:islandRoundStart(location.href)}),terrain=course.terrain,cups=course.holes;
+const course=createCourse(multiplayerRoom?.seed,selectedMap,{holeIndex:multiplayerRound?.holeIndex??islandHoleFromUrl(location.href),roundLength:multiplayerRound?.holes??islandRoundLength(location.href),roundStart:multiplayerRound?0:islandRoundStart(location.href)}),terrain=course.terrain,cups=course.holes;
 const roundHoles=course.roundHoles??cups,roundIndex=course.roundIndex??course.holeIndex??0;
 const round=course.round?loadIslandRound(roundHoles,courseRoundStorage):null;
 let roundUI=null,roundPractice=false,adminMenu=null;
@@ -254,9 +278,13 @@ else scene.add(createTeeBoxMarkers(terrain));
 
 let teeEnabled=true,teeAvailable=true;
 let ball = createTeeBall(terrain,course.round?cups[0].tee:undefined);
+ball.ownerId=player.uuid;
+ball.ballTypeId=startingClubs.ball.id;
 const ballTee=createBallTee();ballTee.position.set(ball.x,ball.groundHeight,ball.z);
 scene.add(ballTee);
-const ballMesh = new THREE.Mesh(createBallGeometry(), createBallMaterial());
+const networkBallSkins=multiplayerRoom?new Map(BALL_TYPE_IDS.map(id=>[id,createBallMaterial(id)])):null;
+const ballMesh = new THREE.Mesh(createBallGeometry(), networkBallSkins?.get(startingClubs.ball.id)??createBallMaterial());
+onCleanup(()=>{if(networkBallSkins)for(const material of networkBallSkins.values()){material.map.dispose();material.dispose();}});
 const ballRotation=new BallRotation();
 ballMesh.castShadow = ballMesh.receiveShadow = true; scene.add(ballMesh);
 const ballShadow = createContactShadow();
@@ -285,6 +313,7 @@ const shotCamera = new ShotCamera(scene, player, camera, club,terrain);
 const cameraReturnFade=createCameraReturnFade();
 onCleanup(()=>cameraReturnFade.destroy());
 let playWithCarts=true;try{playWithCarts=clubStorage?.getItem('free-golf-carts-enabled')!=='false';}catch{}
+if(multiplayerRoom)playWithCarts=multiplayerRoom.environment.cartsEnabled;
 shotCamera.setReturnToShot(playWithCarts);
 const freeLook=new FreeLookCamera(scene,player,camera,club,terrain);
 const freeLookGuide=new FreeLookGuide();scene.add(freeLookGuide);
@@ -333,6 +362,7 @@ const keeperServices=createGroundskeeperServices({
   onOpen:()=>{keys.clear();locomotion.stop();swinging=false;clubMotion.returnHome();setActive(false);setMenu(false);club.visible=false;if(document.pointerLockElement)document.exitPointerLock();},
   onClose:()=>{club.visible=startingClubs.available;enterRange();},
   onSelect:(service,{nine='front'}={})=>{
+    if(service==='multiplayer'){club.visible=startingClubs.available;multiplayerUI.open();return;}
     if(service==='gear'){
       if(!startingClubs.renew()){enterRange();return;}
       newBall({preservePlayer:true});refreshEquipment();
@@ -384,7 +414,7 @@ function advanceKeeperDialogue(){
     const received=startingClubs.available?startingClubs.trade(groundskeeper.state):startingClubs.receive(groundskeeper.state);
     if(received){
       playerAvatar.setEquipmentAvailable(true);document.body.classList.remove('needs-clubs');
-      $('club-select').disabled=false;$('ball-tee').disabled=false;
+      $('club-select').disabled=false;$('ball-tee').disabled=!!round;
       refreshEquipment();
     }
     keeperDialogue.hide();keys.clear();club.visible=startingClubs.available;clubMotion.returnHome();
@@ -528,6 +558,7 @@ function showPlaygroundEntrance(){
   updateClub();previousHead.copy(currentHead);previousHeadRotation.copy(currentHeadRotation);
 }
 function newBall({tee=true,preservePlayer=false}={}){
+  if(multiplayerWorld?.enabled){toast('Your ball is controlled by the multiplayer turn.');return;}
   if(!startingClubs.available)tee=true;
   playerImpacts.reset();
   shotRetries.clearLastShot();
@@ -546,6 +577,7 @@ function newBall({tee=true,preservePlayer=false}={}){
   if(!preservePlayer){player.position.set(teePosition.x,0,teePosition.z);player.rotation.y=teePosition.yaw??0;camera.rotation.x=clubPose.stancePitch;}
   teeEnabled=tee;teeAvailable=tee;$('ball-tee').checked=teeEnabled;
   ball=tee?createTeeBall(terrain,teePosition):createBall(teePosition.x,teePosition.z,terrain);ballMesh.quaternion.identity();
+  ball.ownerId=player.uuid;ball.ballTypeId=startingClubs.ball.id;
   ballTee.position.set(ball.x,ball.groundHeight,ball.z);
   if(!preservePlayer)standAtBall();
   ballTee.visible=teeEnabled&&teeAvailable;shotOrigin=null;cooldown=0;
@@ -560,6 +592,8 @@ function newBall({tee=true,preservePlayer=false}={}){
   toast(course.round?`Hole ${cups[targetHole].id} · ${cups[targetHole].name} · Par ${cups[targetHole].par}`:'New ball');
 }
 function practicePutt(){
+  if(multiplayerWorld?.enabled){toast('Practice is unavailable during a shared round.');return;}
+  if(round)return;
   if(!startingClubs.available){toast('Pick up clubs from the groundskeeper');return;}
   newBall({tee:false});setClub('putter');
   roundPractice=true;
@@ -570,6 +604,8 @@ function practicePutt(){
   updateClub();previousHead.copy(currentHead);toast('Putting practice');
 }
 function practiceBunker(){
+  if(multiplayerWorld?.enabled){toast('Practice is unavailable during a shared round.');return;}
+  if(round)return;
   if(!startingClubs.available){toast('Pick up clubs from the groundskeeper');return;}
   newBall({tee:false});setClub('wedge');achievements.beginHole({practice:true});
   roundPractice=true;
@@ -638,6 +674,11 @@ function selectHole(index,reset=false){
   if(reset)newBall();
 }
 function nextHole(){
+  if(multiplayer.playing){
+    if(multiplayer.state.hostId!==multiplayer.auth.playerId||multiplayer.state.status!=='hole-complete'){toast('Wait for everyone to finish; the host starts the next hole.');return;}
+    multiplayer.send({type:'next'}).catch(error=>toast(error.message));return;
+  }
+  if(!ball.holed||roundPractice)return;
   if(round){
     if(roundIndex===roundHoles.length-1){roundUI.open();return;}
     playIslandHole(roundIndex+1);return;
@@ -645,17 +686,19 @@ function nextHole(){
   selectHole(targetHole+1,true);
 }
 function playIslandHole(index){
+  if(multiplayerWorld?.enabled){toast('Finish this hole together before moving on.');return;}
   if(index===roundIndex){selectHole(0,true);enterRange();return;}
   saveIslandRound(round,courseRoundStorage);
   keys.clear();locomotion.stop();swinging=false;tabCloseGuard.setEnabled(false);
   navigate(islandHoleUrl(location.href,index+(course.roundStart??0)));
 }
-if(round)roundUI=createCourseRoundUI({holes:roundHoles,round,onNext:nextHole,onSelectHole:playIslandHole,
+if(round&&!multiplayerRoom)roundUI=createCourseRoundUI({holes:roundHoles,round,onNext:nextHole,onSelectHole:playIslandHole,
   onRestart:()=>{round.reset();saveIslandRound(round,courseRoundStorage);playIslandHole(0);},
   onOpen:()=>{if(document.pointerLockElement)document.exitPointerLock();setActive(false);}});
 onCleanup(()=>roundUI?.destroy());
 $('hole-select').replaceChildren(...roundHoles.map((cup,index)=>new Option(`${cup.id}${cup.name?` · ${cup.name}`:''} · ${Math.round(cup.length??Math.hypot(cup.x,cup.z-BALL_OFFSET_Z))} m · Par ${cup.par}`,String(index))));
-$('hole-select').addEventListener('change',event=>round?playIslandHole(Number(event.target.value)):selectHole(Number(event.target.value),true));
+$('hole-select').disabled=!!round;
+$('hole-select').addEventListener('change',event=>{if(!round)selectHole(Number(event.target.value),true);});
 selectHole(0,!!round);
 golfCart=new GolfCartFleet({scene,terrain,waterLevel:course.waterLevel,obstacles:sceneryObstacles,player,camera,avatar:playerAvatar,toast,parkingSpots:terrain.cartParking,enabled:playWithCarts,
   onEnter:()=>{freeLook.reset();closeRangefinder();shotCamera.reset();keys.clear();locomotion.reset();swinging=false;clubMotion.stop();club.visible=false;},
@@ -690,7 +733,24 @@ const historyStorageChanged=event=>{if(event.key===ROUND_HISTORY_KEY)roundLeader
 onCleanup(()=>{roundHistoryUI.destroy();leaderboardPrompt.remove();window.removeEventListener('storage',historyStorageChanged);});
 const powerUpUI=createPowerUpUI(powerUpSlot,{onUse:usePowerUp,onPick:pickPowerUp});
 const powerUpUse=createPowerUpUseAnimation(camera);
-onCleanup(()=>{powerUpUI.destroy();powerUpStand?.destroy();powerUpUse.destroy();});
+const mouthSmoking=createMouthSmoking({camera,character:playerAvatar.character});
+onCleanup(()=>{powerUpUI.destroy();powerUpStand?.destroy();powerUpUse.destroy();mouthSmoking.destroy();});
+let resetWasActive=false;
+const resetConfirmation=createResetConfirmation({client:resetRoomClient(),
+  onOpen:()=>{resetWasActive=active;setActive(false);setMenu(false);if(document.pointerLockElement)document.exitPointerLock();},
+  onClose:()=>{if(resetWasActive)enterRange();else setActive(false);},
+  onCancelled:message=>toast(message),
+  onReset:({multiplayer,version})=>{
+    newBall();
+    if(multiplayer){
+      // Reload the same hole for every consenting client, retaining the room
+      // connection. The new world sends fresh ready/tee state to the server.
+      const url=new URL(location.href);url.searchParams.set('reset',String(version));
+      tabCloseGuard.setEnabled(false);return navigate(url.href);
+    }
+  },
+});
+onCleanup(()=>resetConfirmation.destroy());
 function playHit(speed){
   try{
     soundContext??=new AudioContext();
@@ -718,6 +778,7 @@ function playPoleHit(speed){
   }catch{/* Pole collision remains functional when audio is unavailable. */}
 }
 function hit(contact){
+  if(multiplayerWorld&&!multiplayerWorld.canHit)return false;
   if(!startingClubs.available||powerUpUse.active)return false;
   if(contact.part!=='head')return false;
   const faceNormal=new THREE.Vector3(-Math.cos(faceAngle),0,-Math.sin(faceAngle)).applyQuaternion(player.quaternion);
@@ -746,6 +807,7 @@ function hit(contact){
   ballDistance.hold(player.position);
   achievements.recordStroke(clubId);
   ballTrail.reset(ball);playHit(result);
+  multiplayerWorld?.shot();
   $('shot-number').textContent=shot;
   $('shot-shape').textContent=ball.shotShape;
   $('swing-hint').hidden=true;
@@ -761,7 +823,8 @@ function renderShotRetries(){
   $('retry-info').textContent='Replay your last shot without a stroke. Breakfast ball: opening tee only. Mulligan: once per round.';
 }
 function retryLastShot(kind){
-  if(ball.inCup||roundPractice)return;
+  if(multiplayerWorld?.enabled){toast('Shot retries are unavailable during multiplayer.');return;}
+  if(round||ball.inCup||roundPractice)return;
   const saved=shotRetries.use(kind);
   if(!saved)return;
   waterShot=null;
@@ -799,17 +862,18 @@ $('play').addEventListener('click',enterRange);
 $('pause-resume').addEventListener('click',enterRange);
 $('retry-breakfast').addEventListener('click',()=>retryLastShot('breakfast'));
 $('retry-mulligan').addEventListener('click',()=>retryLastShot('mulligan'));
-$('pause-home').addEventListener('click',()=>{newBall();showPlaygroundEntrance();enterRange();});
+$('pause-home').hidden=!!round;
+$('pause-home').addEventListener('click',()=>{if(round)return;newBall();showPlaygroundEntrance();enterRange();});
 canvas.addEventListener('click',()=>{if(groundskeeper?.state.active){advanceKeeperDialogue();return;}if(!capturedMouse&&!$('settings').open&&!customization.active)enterRange();});
 document.addEventListener('pointerlockchange',()=>{
   capturedMouse=document.pointerLockElement===canvas;
   canvas.dataset.pointerLocked=String(capturedMouse);
   if(!gameReady)return;
-  if(clubLoan.active||keeperServices.active||roundHistoryUI.active){setActive(false);setMenu(false);return;}
+  if(resetConfirmation.active||clubLoan.active||keeperServices.active||roundHistoryUI.active||multiplayerUI?.active){setActive(false);setMenu(false);return;}
   if(customization.active)return;
   setActive(capturedMouse);
 });
-document.addEventListener('pointerlockerror',()=>{capturedMouse=false;if(!gameReady)return;if(!customization.active&&!keeperServices.active&&!clubLoan.active&&!roundHistoryUI.active)setActive(true);});
+document.addEventListener('pointerlockerror',()=>{capturedMouse=false;if(!gameReady||resetConfirmation.active)return;if(!customization.active&&!keeperServices.active&&!clubLoan.active&&!roundHistoryUI.active)setActive(true);});
 document.addEventListener('mousedown',e=>{
   if(!gameReady)return;
   if(waterRecovery.active||drowningFade.active)return;
@@ -817,6 +881,7 @@ document.addEventListener('mousedown',e=>{
   if(powerUpUse.active)return;
   if(!active||rangefinder.active||golfCart?.driving||e.target!==canvas)return;
   if(e.button===0&&!startingClubs.available){toast('Pick up clubs from the groundskeeper');return;}
+  if(e.button===0&&multiplayerWorld&&!multiplayerWorld.canHit){toast('Wait for your turn. You can still walk around.');return;}
   if(e.button===2&&!shotCamera.active){
     e.preventDefault();swinging=false;clubMotion.stop();freeLook.open();return;
   }
@@ -871,6 +936,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();setActive(false);return;
   }
   if(!active)return;
+  if(e.code==='KeyR'&&!e.repeat){e.preventDefault();resetConfirmation.open();return;}
   if(drowningFade.active){e.preventDefault();return;}
   if(waterRecovery.active){e.preventDefault();if(e.code==='Space'&&!e.repeat)waterRecovery.skip();return;}
   if(roundUI?.handleKey(e))return;
@@ -883,11 +949,10 @@ document.addEventListener('keydown',e=>{
   if(golfCart?.driving){
     if(e.code==='KeyH'){
       e.preventDefault();
-      if(!e.repeat)try{soundContext??=new AudioContext();playGolfCartHorn(soundContext);}catch{/* Driving remains available without audio. */}
+      if(!e.repeat){multiplayerCarts?.honk();try{soundContext??=new AudioContext();playGolfCartHorn(soundContext);}catch{/* Driving remains available without audio. */}}
       return;
     }
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-    if(e.code==='KeyR'&&!e.repeat){golfCart.physics.reset(golfCart.park.x,golfCart.park.z,golfCart.park.yaw);golfCart.effects.breakTracks();keys.clear();return;}
     keys.add(e.code);return;
   }
   if(e.code==='KeyV'){e.preventDefault();if(!e.repeat)toggleRangefinder();return;}
@@ -902,10 +967,6 @@ document.addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','AltLeft','AltRight'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
   if(e.code==='Space')locomotion.jump();
-  if(e.code==='KeyR')newBall();
-  if(e.code==='KeyF')followBall();
-  if(e.code==='KeyP')practicePutt();
-  if(e.code==='KeyB')practiceBunker();
   if(e.code==='KeyN')nextHole();
   if(e.code==='KeyQ'||e.code==='KeyE')targetFaceAngle=THREE.MathUtils.clamp(targetFaceAngle+(e.code==='KeyE'?1:-1)*THREE.MathUtils.degToRad(2),-.49,.49);
   if(e.code==='KeyX')targetFaceAngle=0;
@@ -919,18 +980,23 @@ document.addEventListener('keyup',e=>{keys.delete(e.code);roundUI?.handleKeyUp(e
 window.addEventListener('blur',()=>{roundUI?.releaseTab();freeLook.reset();keys.clear();swinging=false;clubMotion.stop();if(gameReady&&active&&!capturedMouse)setActive(false);});
 canvas.addEventListener('mouseleave',()=>{if(active&&!capturedMouse){freeLook.release();swinging=false;clubMotion.stop();}});
 function openOptions(){if(document.pointerLockElement)document.exitPointerLock();setActive(false);$('settings').showModal();}
+onCleanup(bindCredits({dialog:$('credits'),buttons:[$('menu-credits'),$('pause-credits'),$('options-credits')],
+  onOpen:()=>{if(document.pointerLockElement)document.exitPointerLock();setActive(false);}}).destroy);
 $('menu-options').addEventListener('click',openOptions);
 $('pause-options').addEventListener('click',openOptions);
 $('club-name').addEventListener('click',openOptions);
 const mapSelect=$('course-map');
 const cartsToggle=$('play-with-carts');cartsToggle.checked=playWithCarts;
 cartsToggle.addEventListener('change',()=>{
-  playWithCarts=cartsToggle.checked;golfCart.setEnabled(playWithCarts);shotCamera.setReturnToShot(playWithCarts);
+  if(multiplayerRoom){changeSharedEnvironment({cartsEnabled:cartsToggle.checked});return;}
+  playWithCarts=cartsToggle.checked;golfCart.setEnabled(playWithCarts);
+  shotCamera.setReturnToShot(playWithCarts);
   try{clubStorage?.setItem('free-golf-carts-enabled',String(playWithCarts));}catch{}
 });
 mapSelect.replaceChildren(...Object.entries(COURSE_MAPS).filter(([id])=>id==='island'||id===selectedMap).map(([id,map])=>new Option(id===selectedMap&&course.round?course.name:map.name,id)));
 mapSelect.value=selectedMap;
 function switchMap(mapId,{roundLength=18,nine='front'}={}){
+  if(multiplayer.playing){toast('Leave the multiplayer room before changing courses.');return;}
   const id=courseMapId(mapId);if(id===selectedMap)return;
   if(id==='course18'&&!startingClubs.collected){mapSelect.value=selectedMap;toast('Pick up your clubs from the groundskeeper before starting a round');return;}
   try{localStorage.setItem('free-golf-map',id);}catch{}
@@ -988,34 +1054,43 @@ function syncRenderDistance(){
 renderDistanceInput.addEventListener('input',()=>{renderDistance.set(renderDistanceInput.value);syncRenderDistance();});
 syncRenderDistance();
 const cycleInput=$('day-night-cycle'),timeInput=$('time-of-day'),timeOutput=$('time-of-day-output');
-cycleInput.addEventListener('change',()=>{dayNight.automatic=cycleInput.checked;});
-timeInput.addEventListener('input',()=>{dayNight.setTime(timeInput.value);timeOutput.value=formatWorldTime(dayNight.state.hours);});
+function changeSharedEnvironment(patch){
+  if(!multiplayerRoom)return false;
+  multiplayer.send({type:'environment',patch}).catch(error=>toast(error.message));return true;
+}
+cycleInput.addEventListener('change',()=>{if(!changeSharedEnvironment({dayAutomatic:cycleInput.checked}))dayNight.automatic=cycleInput.checked;});
+timeInput.addEventListener('change',()=>{if(multiplayerRoom)changeSharedEnvironment({hours:Number(timeInput.value)});});
+timeInput.addEventListener('input',()=>{if(multiplayerRoom)return;dayNight.setTime(timeInput.value);timeOutput.value=formatWorldTime(dayNight.state.hours);});
 const weatherSelect=$('weather-type'),weatherCycleInput=$('weather-cycle');
 weatherSelect.replaceChildren(...Object.entries(WEATHER_TYPES).map(([id,preset])=>new Option(preset.name,id)));
 weatherSelect.value=weather.type;weatherCycleInput.checked=weather.automatic;
 function saveWeather(){try{clubStorage?.setItem('free-golf-weather',JSON.stringify({type:weather.type,automatic:weather.automatic}));}catch{}}
-weatherSelect.addEventListener('change',()=>{weather.setType(weatherSelect.value);weather.automatic=false;weatherCycleInput.checked=false;saveWeather();});
-weatherCycleInput.addEventListener('change',()=>{weather.automatic=weatherCycleInput.checked;saveWeather();});
+weatherSelect.addEventListener('change',()=>{if(changeSharedEnvironment({weatherType:weatherSelect.value}))return;weather.setType(weatherSelect.value);weather.automatic=false;weatherCycleInput.checked=false;saveWeather();});
+weatherCycleInput.addEventListener('change',()=>{if(!changeSharedEnvironment({weatherAutomatic:weatherCycleInput.checked})){weather.automatic=weatherCycleInput.checked;saveWeather();}});
 visualSelect.addEventListener('change',()=>{
   visualSelect.value=postProcessing.setPreset(visualSelect.value);
   renderDistance.refreshFog();
   try{localStorage.setItem('free-golf-visual-preset',visualSelect.value);}catch{}
 });
-$('practice-putt').addEventListener('click',()=>{$('settings').close();practicePutt();enterRange();});
-$('practice-bunker').addEventListener('click',()=>{$('settings').close();practiceBunker();enterRange();});
+$('practice-putt').hidden=$('practice-bunker').hidden=!!round;
+$('practice-putt').addEventListener('click',()=>{if(round)return;$('settings').close();practicePutt();enterRange();});
+$('practice-bunker').addEventListener('click',()=>{if(round)return;$('settings').close();practiceBunker();enterRange();});
 $('ball-tee').checked=teeEnabled;
-$('ball-tee').disabled=!startingClubs.available;
+$('ball-tee').disabled=!!round||!startingClubs.available;
 $('ball-tee').addEventListener('change',e=>{
+  if(round)return;
   teeEnabled=e.target.checked;
   if(teeAvailable&&!shotOrigin)setBallTee(ball,teeEnabled);
   ballTee.visible=teeEnabled&&teeAvailable;
 });
-$('wind-strength').addEventListener('input',e=>{windSpeed=Number(e.target.value);$('wind-strength-output').value=`${windSpeed} km/h`;});
-$('wind-direction').addEventListener('input',e=>{windHeading=Number(e.target.value);$('wind-direction-output').value=windDirection(windHeading);});
+$('wind-strength').disabled=$('wind-direction').disabled=!!round;
+$('wind-strength').addEventListener('input',e=>{if(round)return;if(changeSharedEnvironment({windSpeed:Number(e.target.value)}))return;windSpeed=Number(e.target.value);$('wind-strength-output').value=`${windSpeed} km/h`;});
+$('wind-direction').addEventListener('input',e=>{if(round)return;if(changeSharedEnvironment({windHeading:Number(e.target.value)}))return;windHeading=Number(e.target.value);$('wind-direction-output').value=windDirection(windHeading);});
 for(const [id,set] of [['sensitivity',v=>sensitivity=v],['strength',v=>strength=v]]){
   let saved;try{saved=Number(localStorage.getItem(`free-golf-${id}`));}catch{}
   const input=$(id);if(saved>=Number(input.min)&&saved<=Number(input.max))input.value=saved;
-  const sync=()=>{const value=Number(input.value);set(value);$(`${id}-output`).value=value.toFixed(1);try{localStorage.setItem(`free-golf-${id}`,value);}catch{}};
+  const locked=!!round&&id==='strength';if(locked){input.value='1';input.disabled=true;}
+  const sync=()=>{const value=locked?1:Number(input.value);set(value);$(`${id}-output`).value=value.toFixed(1);if(!locked)try{localStorage.setItem(`free-golf-${id}`,value);}catch{}};
   input.addEventListener('input',sync);sync();
 }
 
@@ -1038,6 +1113,7 @@ function separateContact(moveBall){
   if(!position.equals(currentHead))placeClub(position,currentHeadRotation.clone());
 }
 function resolveClubContact(dt){
+  if(multiplayerWorld&&!multiplayerWorld.canHit)return;
   if(!startingClubs.available)return;
   // Released/idle clubs are non-interactive, including the smooth return.
   // A clean launch gets one impulse; the follow-through cannot re-hit it and
@@ -1050,6 +1126,7 @@ function resolveClubContact(dt){
   const contact=forgiving&&(!physical||forgiving.time<=physical.time)?forgiving:physical;
   if(!contact)return;
   const closing=(contact.velocity.x-ball.vx)*contact.normal.x+(contact.velocity.y-ball.vy)*contact.normal.y+(contact.velocity.z-ball.vz)*contact.normal.z;
+  if(multiplayerWorld?.enabled&&(contact.part!=='head'||!clubMotion.canStrike||closing<=.18))return;
   const position=contact.forgiving?contact.ballPosition:contact.point.clone().addScaledVector(contact.normal,BALL_RADIUS+CONTACT_SKIN);
   ball.x=position.x;ball.groundHeight=terrain.height(position.x,position.z);ball.y=Math.max(ball.groundHeight+BALL_RADIUS,position.y);ball.z=position.z;
   if(contact.part==='head'&&clubMotion.canStrike&&cooldown===0&&closing>.18&&!shotCamera.active){hit(contact);}
@@ -1063,7 +1140,7 @@ function simulate(dt){
   if(drowningFade.active)return;
   playerImpacts.step(dt);
   golfCart?.step(dt,keys);
-  if(ball.inWater||waterRecovery.active){
+  if((!multiplayerWorld||multiplayerWorld.simulateBall)&&(ball.inWater||waterRecovery.active)){
     if(ball.inWater&&!waterRecovery.active)waterRecovery.start(shotCamera.fadeOpacity);
     return;
   }
@@ -1118,7 +1195,7 @@ function simulate(dt){
     to:{x:currentHead.x,y:terrain.height(currentHead.x,currentHead.z),z:currentHead.z},
     depth:clubPose.groundDepth,rotation:currentHeadRotation,
     canStrike:startingClubs.available&&club.visible&&!shotCamera.active&&clubPose.turfActive,profile:CLUBS[clubId],dt,cup:cups,groundHeight:terrain.height(currentHead.x,currentHead.z)});
-  if(!startingClubs.available){
+  if(!startingClubs.available||multiplayerWorld&&!multiplayerWorld.simulateBall){
     // The opening ball waits on its tee while the golfer collects equipment.
   }else if(ball.inCup){
     if(stepCupBall(ball,dt,cups.find(cup=>cup.id===ball.cupId)??cups[targetHole])){
@@ -1126,7 +1203,7 @@ function simulate(dt){
       toast(`Hole ${ball.cupId} · ${shot} ${shot===1?'stroke':'strokes'} · N next`);
       playHit(2);
       achievements.finishHole(ball.cupId);
-      if(round&&!roundPractice&&ball.cupId===cups[targetHole].id){
+      if(round&&!multiplayerRoom&&!roundPractice&&ball.cupId===cups[targetHole].id){
         round.record(roundIndex,shot);saveIslandRound(round,courseRoundStorage);roundUI.finishHole({defer:shotCamera.active});shotCamera.beginReturn();
         if(round.complete){
           if(!adminCourse)recordRoundHistory(round,clubStorage);
@@ -1172,6 +1249,7 @@ function simulate(dt){
   if(!ball.inCup&&shotOrigin)ballTrail.sample(ball);
 }
 function updateVisuals(dt){
+  renderShotRetries();
   freeLookGuide.update(dt,{visible:active&&freeLook.held&&startingClubs.available&&!ball.moving&&!ball.inWater&&!ball.inCup,
     player,pose:clubPose,motion:clubMotion,profile:CLUBS[clubId],faceAngle,terrain,rig:clubRig});
   roundUI?.update({ready:active&&!shotCamera.active&&!customization.active&&!rangefinder.active&&!golfCart?.driving});
@@ -1194,24 +1272,30 @@ function updateVisuals(dt){
     recenterGrassGround(ground,terrain,focus);
   }
   // Show the drop into the cup, then remove the ball once it reaches the bottom.
-  ballMesh.visible=!ball.inWater&&!ball.holed;
+  const showNetworkBall=!multiplayerWorld||multiplayerWorld.ballVisible;
+  if(multiplayerWorld?.enabled){
+    const key=JSON.stringify({localId:player.uuid,ownerId:ball.ownerId,turnId:multiplayer.state.turnId,visible:showNetworkBall,canHit:multiplayerWorld.canHit,onTee:!!ball.onTee});
+    if(key!==lastNetworkBallState){lastNetworkBallState=key;canvas.dataset.multiplayerBall=key;}
+  }
+  ballMesh.visible=showNetworkBall&&!ball.inWater&&!ball.holed;
   ballMesh.position.set(ball.x,ball.y,ball.z);
-  ballShadow.visible=!ball.inCup&&!ball.inWater;
+  ballShadow.visible=showNetworkBall&&!ball.inCup&&!ball.inWater;
   const surface=terrain.sample(ball.x,ball.z),normal=new THREE.Vector3(surface.nx,surface.ny,surface.nz);
   const ballHeight=Math.max(0,ball.y-surface.height-BALL_RADIUS);
   ballShadow.position.set(ball.x,surface.height+.006,ball.z);ballShadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
   ballShadow.scale.setScalar(1+Math.min(2,ballHeight)*.3);shadowMaterial.opacity=.34/(1+ballHeight*6);
   ballHalo.position.set(ball.x,surface.height+.012,ball.z);ballHalo.quaternion.copy(ballShadow.quaternion);
-  ballHalo.visible=!ball.inCup&&!ball.inWater&&!ball.moving&&Math.hypot(player.position.x-ball.x,player.position.z-ball.z)<5;
+  ballHalo.visible=showNetworkBall&&!ball.inCup&&!ball.inWater&&!ball.moving&&Math.hypot(player.position.x-ball.x,player.position.z-ball.z)<5;
+  if(multiplayerWorld?.enabled){ballTee.visible=showNetworkBall&&!!ball.onTee;ballTee.position.set(ball.x,ball.groundHeight,ball.z);}
   ballAimRing.update({camera,ball,player,pose:clubPose,motion:clubMotion,profile:CLUBS[clubId],rig:clubRig,terrain,faceAngle,
-    visible:active&&club.visible&&!shotCamera.active&&!rangefinder.active&&!freeLook.active});
+    visible:active&&(!multiplayerWorld||multiplayerWorld.canHit)&&club.visible&&!shotCamera.active&&!rangefinder.active&&!freeLook.active});
   ballTrail.visible=$('trace').checked;ballTrail.update(dt,{inCup:ball.inCup});
   const shotDistance=shotOrigin?Math.hypot(ball.x-shotOrigin.x,ball.z-shotOrigin.z):0;
   if(shotOrigin){achievements.recordDistance(shotDistance);if(!ball.moving)achievements.save();}
   ballDistance.update(player.position);
   const distance=ballDistance.distanceTo(ball);
   $('distance').textContent=`${distance.toFixed(1)} m`;
-  ballMarker.update({camera,ball,distance,visible:ballMarkerVisible(ball,cups),width:innerWidth,height:innerHeight});
+  ballMarker.update({camera,ball,distance,visible:showNetworkBall&&ballMarkerVisible(ball,cups),width:innerWidth,height:innerHeight});
   holeMarker.update({camera,cup:cups[targetHole],origin:player.position,
     visible:active&&!!course.round&&!customization.active&&!groundskeeper?.state.active&&!rangefinder.active&&!clubLoan.active,
     width:innerWidth,height:innerHeight});
@@ -1227,6 +1311,12 @@ function updateVisuals(dt){
     $('swing-hint').textContent='PICK UP CLUBS FROM THE GROUNDSKEEPER';
     $('swing-hint').hidden=distance>4||!!groundskeeper?.state.active;
   }
+  if(multiplayerWorld?.enabled){
+    const hint=$('swing-hint'),up=multiplayer.state.players.find(p=>p.id===multiplayer.state.turnId);
+    if(up&&up.id!==player.uuid){hint.textContent=`${up.name} is up · You can walk around`;hint.hidden=false;}
+    else if(multiplayerWorld.canHit)hint.hidden=false;
+    else if(!multiplayerWorld.canHit&&!shotCamera.active&&!waterRecovery.active)hint.hidden=true;
+  }
   camera.getWorldDirection(windView);
   const viewHeading=Math.atan2(windView.x,-windView.z)*180/Math.PI;
   updateWindIndicator(wind,viewHeading);
@@ -1241,10 +1331,23 @@ function frame(now,{warmup=false,draw=true}={}){
   const useVisible=powerAdvance&&!rangefinder.active&&!golfCart?.driving;
   if(powerUpUse.update(dt,{advance:useVisible,visible:useVisible})&&useVisible&&!shotCamera.active){club.visible=startingClubs.available;clubMotion.returnHome();}
   postProcessing.setPowerUpVision(useVisible&&powerUpSlot.active&&(!powerUpUse.active||powerUpUse.progress>.3)?powerUpSlot.id:null);
-  const weatherState=weather.step(dt,{advance:active});
+  const sharedEnvironment=roomEnvironment&&multiplayer.state?roomEnvironment.sample(multiplayer.state.environment,multiplayer.serverTime()):null;
+  if(sharedEnvironment){
+    dayNight.phase=sharedEnvironment.phase;dayNight.automatic=multiplayer.state.environment.dayAutomatic;
+    weather.type=sharedEnvironment.type;weather.automatic=sharedEnvironment.weatherAutomatic;
+    Object.assign(weather.state,sharedEnvironment.weather);windSpeed=sharedEnvironment.windSpeed;windHeading=sharedEnvironment.windHeading;
+    cycleInput.checked=dayNight.automatic;weatherCycleInput.checked=weather.automatic;
+    for(const input of [cycleInput,timeInput,weatherSelect,weatherCycleInput,cartsToggle])input.disabled=multiplayer.state.hostId!==multiplayer.auth.playerId;
+    $('wind-strength').disabled=$('wind-direction').disabled=!!round||multiplayer.state.hostId!==multiplayer.auth.playerId;
+    $('wind-strength').value=String(windSpeed);$('wind-strength-output').value=`${windSpeed} km/h`;
+    $('wind-direction').value=String(windHeading);$('wind-direction-output').value=windDirection(windHeading);
+    if(playWithCarts!==sharedEnvironment.cartsEnabled){playWithCarts=sharedEnvironment.cartsEnabled;golfCart.setEnabled(playWithCarts);shotCamera.setReturnToShot(playWithCarts);}
+    cartsToggle.checked=playWithCarts;
+  }
+  const weatherState=sharedEnvironment?weather.state:weather.step(dt,{advance:active});
   if(weatherSelect.value!==weather.type)weatherSelect.value=weather.type;
   terrain.weatherWetness=weatherState.wetness;wetGround.update(weatherState,dayNight.state.nightAmount);ground.userData.setWeather(weatherState);
-  const environment=applyWeatherLighting(dayNight.step(active?dt:0),weatherState);
+  const environment=applyWeatherLighting(dayNight.step(sharedEnvironment?0:active?dt:0),weatherState);
   scene.userData.nightAmount=environment.nightAmount;
   postProcessing.setNightAmount(environment.nightAmount);
   sky.userData.setEnvironment(environment);courseShadows.setLighting(environment);
@@ -1256,9 +1359,9 @@ function frame(now,{warmup=false,draw=true}={}){
     timeOutput.value=worldTime;
     if(document.activeElement!==timeInput)timeInput.value=environment.hours.toFixed(2);
   }
-  windTime+=dt;wind=sampleWeatherWind(windTime,windSpeed,windHeading,weatherState);
+  windTime=sharedEnvironment?sharedEnvironment.windTime:windTime+dt;wind=sampleWeatherWind(windTime,windSpeed,windHeading,weatherState);
   if(active&&rangefinder.active){rangefinder.step(dt,keys);accumulator=0;}
-  else if(active){
+  else if(active||multiplayerWorld?.ownShotRolling){
     accumulator+=dt;while(accumulator>=FIXED_STEP){simulate(FIXED_STEP);accumulator-=FIXED_STEP;}
     if(drowningFade.active)drowningFade.update(dt);
     else if(waterRecovery.active)waterRecovery.update(dt);else shotCamera.update(ball,dt);
@@ -1267,9 +1370,24 @@ function frame(now,{warmup=false,draw=true}={}){
     }
   }
   customization.update(dt);
+  multiplayerCarts?.update(dt,keys,active);
+  multiplayerWorld?.update(dt);
+  if(multiplayerRoom&&multiplayer.state&&(roomDiagnosticsElapsed+=dt)>.5){roomDiagnosticsElapsed=0;canvas.dataset.multiplayerWorld=JSON.stringify({
+    room:multiplayer.state.code,status:multiplayer.state.status,localId:player.uuid,localPosition:player.position.toArray(),
+    hours:dayNight.state.hours,weather:weather.type,wetness:weather.state.wetness,wind:[wind.x,wind.z],
+    players:multiplayer.state.players.map(p=>({id:p.id,name:p.name,ready:p.ready,pose:p.pose,visible:multiplayerWorld.peers.get(p.id)?.root.visible})),
+    carts:golfCart.carts.map((c,id)=>({id,position:c.physics?{...c.physics.position}:null,driver:multiplayer.state.carts?.[id]?.driverId,driving:c.driving,driverVisible:c.driverSeat?.visible}))});}
   updateGroundskeeper(dt);
   updateVisuals(dt);
   golfCart?.update(dt,{active,canEnter:!waterRecovery.active&&!rangefinder.active&&!shotCamera.active&&!playerWater.wet&&locomotion.grounded,height:innerHeight});
+  mouthSmoking.update({id:powerUpSlot.active&&!powerUpUse.active?powerUpSlot.id:null,elapsed:powerUpSlot.elapsed,
+    firstPerson:!playerAvatar.external&&!customization.active&&!golfCart?.driving,
+    character:golfCart?.occupied?.driver??playerAvatar.character});
+  if(roomVoice){
+    (golfCart?.occupied?.driver??playerAvatar.character).parts.head.getWorldPosition(voiceHead);
+    player.getWorldQuaternion(voiceFacing);voiceForward.set(0,0,-1).applyQuaternion(voiceFacing);
+    roomVoice.updateSpatial({listener:{...voiceHead,forward:{...voiceForward},up:{...voiceUp}},players:multiplayer.state?.players.filter(p=>p.pose).map(p=>({id:p.id,x:p.pose.x,y:p.pose.y+EYE_HEIGHT,z:p.pose.z}))??[]});voiceUI.update();
+  }
   rainEffects.update(dt,camera,weatherState,wind,{night:environment.nightAmount,carts:golfCart?.enabled?golfCart.carts:[]});
   ocean?.userData.update(dt,environment.nightAmount);
   camera.getWorldPosition(skyPosition);sky.position.copy(skyPosition);sky.userData.update?.(dt,wind,weatherState);
@@ -1300,6 +1418,21 @@ function frame(now,{warmup=false,draw=true}={}){
   if(!warmup&&!loadingFramePresented){loadingFramePresented=true;window.golfLoading.ready();onReady();}
   if(!warmup)animationFrame=requestAnimationFrame(frame);
 }
+multiplayerUI=createMultiplayerUI(multiplayer,{getStyle:()=>playerAvatar.styling.style,
+  onOpen:()=>{setActive(false);setMenu(false);if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>enterRange(),onRestart:()=>resetConfirmation.open(),
+  onNavigate:()=>{const url=new URL(location.href);for(const key of ['mp','hole','holes','nine','admin'])url.searchParams.delete(key);url.searchParams.set('map','island');tabCloseGuard.setEnabled(false);navigate(url.href);}});
+if(multiplayerRoom)multiplayerCarts=createMultiplayerCarts({client:multiplayer,fleet:golfCart,holeIndex:course.holeIndex??0,onError:message=>toast(message),onHorn:()=>{try{soundContext??=new AudioContext();playGolfCartHorn(soundContext);}catch{}}});
+multiplayerWorld=createMultiplayerWorld({client:multiplayer,scene,camera,player,avatar:playerAvatar,clubRigs,course,carts:multiplayerCarts,
+  getBall:()=>ball,setBall:value=>{ball=value;if(networkBallSkins)ballMesh.material=networkBallSkins.get(ball.ballTypeId)??networkBallSkins.get('standard');ballRotation.launch(ball);teeEnabled=teeAvailable=!!ball.onTee;ballTrail.reset(ball);},
+  getShot:()=>shot,setShot:value=>{shot=value;$('shot-number').textContent=shot;},getClub:()=>clubId,
+  getClubPose:()=>({clubPosition:clubRig.root.position.toArray(),clubQuaternion:clubRig.root.quaternion.toArray()}),
+  canSettle:()=>!waterRecovery.active&&!drowningFade.active&&!shotCamera.active,
+  onTurn:()=>{swinging=false;clubMotion.release();if(shotCamera.active)shotCamera.reset();shotOrigin=null;},
+  onNavigate:href=>{tabCloseGuard.setEnabled(false);navigate(href);},onError:message=>toast(message)});
+if(multiplayerRoom)for(const id of ['pause-admin','pause-course','pause-home','retry-breakfast','retry-mulligan'])$(id).hidden=true;
+if(multiplayerRoom){$('course-map').disabled=true;$('ball-tee').disabled=true;$('practice-putt').disabled=$('practice-bunker').disabled=true;}
+if(multiplayerRoom){roomVoice=roomProximityVoice(multiplayer);voiceUI=createProximityVoiceUI({voice:roomVoice,isPlaying:()=>active&&!customization.active&&!multiplayerUI.active&&!$('settings').open});}
+onCleanup(()=>{multiplayerUI.destroy();multiplayerWorld.destroy();multiplayerCarts?.destroy();voiceUI?.destroy();});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(adaptiveResolution.ratio,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);postProcessing.resize(innerWidth,innerHeight);});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();$('error').hidden=false;$('error').textContent='The graphics context was interrupted. Reload to return to the range.';});
 // Apply the entrance view after all startup positioning, including returns
@@ -1310,6 +1443,7 @@ await Promise.all([loadingAssets.wait(),golfCart?.ready,scenery?.userData.ready,
 await loadingStages.next('Preparing grass…');
 await ground.userData.prepare(camera);
 await loadingStages.next('Warming up graphics…');
+if(networkBallSkins)for(const material of networkBallSkins.values())renderer.initTexture(material.map);
 frame(performance.now(),{warmup:true,draw:false});
 await postProcessing.compileScene();
 // Upload instance buffers, allocate shadow maps and warm post effects while
@@ -1330,6 +1464,10 @@ async warmup(){
       // loading overlay. No shader compilation is deferred to pressing U.
       postProcessing.render(3);await waitForGpu(renderer);await yieldLoadingWork();
     });
+    await mouthSmoking.warmup(async()=>{
+      await postProcessing.compileScene();
+      postProcessing.render(0);await waitForGpu(renderer);await yieldLoadingWork();
+    });
   }finally{postProcessing.setPowerUpVision(null);postProcessing.render(3);}
   await waitForGpu(renderer);
   canvas.dataset.powerUpWarmup=JSON.stringify({ms:Math.round(performance.now()-powerStart),newPrograms:renderer.info.programs.length-powerPrograms});
@@ -1347,7 +1485,8 @@ activate(){
   fpsCounter.reset();fpsLabel.textContent='— FPS';
   spawnLastPrograms=renderer.info.programs.length;
   capturedMouse=document.pointerLockElement===canvas;gameReady=true;
-  keys.clear();accumulator=0;lastTime=performance.now();setActive(true);
+  multiplayerWorld.activate();
+  keys.clear();accumulator=0;lastTime=performance.now();setActive(!resetConfirmation.active);if(resetConfirmation.active)setMenu(false);
   canvas.dataset.pointerLocked=String(capturedMouse);animationFrame=requestAnimationFrame(frame);
 },
 prepareTransition(){gameReady=false;return prepareWorldFocus(canvas,document);},

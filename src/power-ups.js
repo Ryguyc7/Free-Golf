@@ -4,7 +4,7 @@ export const POWER_UPS=Object.freeze({
   cigarette:{id:'cigarette',name:'Cigarette',duration:35,color:'#d9caa8',benefit:'A short burst of steadier shots',drawback:'7% less shot power.',accuracy:.6,power:.93},
   mushroom:{id:'mushroom',name:'Mushroom',duration:50,color:'#b76f62',benefit:'Moonshots: higher, floatier flights',drawback:'Strong red/cyan double vision makes distance harder to judge. Putting stays grounded.',loftBoost:10,flightGravityScale:.6,distortion:1},
   weed:{id:'weed',name:'Weed',duration:60,color:'#7e9661',benefit:'Slower, more forgiving swing control',drawback:'20% less shot power.',accuracy:.55,swingRate:.70,power:.8},
-  coffee:{id:'coffee',name:'Coffee',duration:45,color:'#b08b6c',benefit:'20% faster movement and swings',drawback:'Jittery aim.',moveRate:1.2,swingRate:1.2,aimSway:.014},
+  coffee:{id:'coffee',name:'Coffee',duration:45,color:'#b08b6c',benefit:'50% faster movement and 20% faster swings',drawback:'Jittery aim.',moveRate:1.5,swingRate:1.2,aimSway:.014},
 });
 export const POWER_UP_IDS=Object.keys(POWER_UPS);
 export const POWER_UP_KEY='free-golf-power-up-v1';

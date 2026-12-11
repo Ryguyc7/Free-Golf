@@ -1,0 +1,12 @@
+body.title-screen { margin:0; overflow:hidden; background:#000; }
+#title-canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+.title-controls { position:fixed; inset:auto 0 7%; display:flex; justify-content:center; z-index:2; pointer-events:none; }
+.title-start { pointer-events:auto; padding:12px 20px; border:0; color:#fff7df; background:transparent; font:700 25px 'DynaPuff',sans-serif; text-shadow:0 2px 5px #152416b0; cursor:pointer; transition:color .18s,transform .18s; }
+.title-start:hover { color:#fffdf3; transform:translateY(-2px); }
+.title-start:focus-visible { outline:3px solid #f5dfaa; outline-offset:5px; }
+.title-start:disabled { cursor:default; }
+.title-blackout { position:fixed; inset:0; z-index:9000; pointer-events:none; background:#000; opacity:0; transition:opacity .6s ease-in-out; }
+.title-blackout.covered { opacity:1; pointer-events:auto; }
+body.title-started #loading-screen { transition:opacity .7s ease-in-out,visibility .7s; }
+@media (max-height:500px) { .title-controls { bottom:4%; } .title-start { padding:10px 20px; font-size:19px; } }
+@media (prefers-reduced-motion:reduce) { .title-start,.title-blackout,body.title-started #loading-screen { transition:none; } }

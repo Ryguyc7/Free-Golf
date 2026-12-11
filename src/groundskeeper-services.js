@@ -20,6 +20,7 @@ export function createGroundskeeperServices({parent=document.body,onOpen=()=>{},
     ['nine','Play 9 holes','Choose the front nine or back nine islands. Bring your given clubs.'],
     ['eighteen','Play 18 holes','Take on all eighteen islands with your given clubs.'],
     ['gear','Fresh clubs, ball & power-up','Trade for a new three-club set, a fresh ball and a new power-up.'],
+    ['multiplayer','Multiplayer','Host a round or join a friend with a room code.'],
     ])){
     const button=document.createElement('button');button.type='button';button.className='keeper-service';button.dataset.service=id;
     const label=document.createElement('strong'),description=document.createElement('span');label.textContent=title;description.textContent=detail;button.append(label,description);options.append(button);

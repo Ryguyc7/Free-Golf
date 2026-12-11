@@ -1,0 +1,11 @@
+#credits{box-sizing:border-box;width:min(460px,calc(100vw - 36px));max-height:85dvh;overflow:auto;border:0;border-radius:22px;padding:28px;background:#172014f5;color:#fff9e6;text-align:center;font-family:var(--game-font,DynaPuff,sans-serif);box-shadow:0 16px 55px #0005}
+#credits::backdrop{background:#0e1b167d;backdrop-filter:blur(4px)}
+#credits .credits-eyebrow{color:#c9d0ad;letter-spacing:1.5px;font-size:11px}
+#credits h2{margin:8px 0 12px;color:#fff9e6;font-size:34px}
+#credits .credits-intro{margin:0 0 22px;color:#c9d0b9;font-size:12px;line-height:1.7}
+#credits .asset-credit{margin:12px 0;padding:14px 12px;border-radius:12px;background:#2b402bc9;color:#f1e8c7;font-size:13px;line-height:1.7}
+#credits .asset-credit a{color:#e8d99e;text-underline-offset:3px}
+#credits .asset-credit a:hover{color:#fff5c7}
+#credits .credits-done{width:100%;margin-top:16px;background:#e5d7a9;color:#243b2d;font-size:18px;min-height:48px}
+#credits .credits-done:hover{background:#f0e3b8}
+#credits :focus-visible{outline:2px solid #f3d997;outline-offset:4px}

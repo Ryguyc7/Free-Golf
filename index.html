@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#327643">
   <meta name="description" content="A simple first-person golf driving range.">
+  <link rel="icon" type="image/svg+xml" href="/golf-ball.svg">
   <link rel="preload" href="/fonts/dynapuff.ttf" as="font" type="font/ttf" crossorigin>
   <title>Free Golf</title>
   <style>
@@ -127,6 +128,7 @@
         <svg viewBox="1008 172 545 570" overflow="hidden" aria-hidden="true" focusable="false"><image href="%BASE_URL%images/puffy-ui-icons.png" width="1774" height="887"/></svg>
         Options
       </button>
+      <button id="menu-credits" class="menu-button" type="button">Credits</button>
     </section>
   </div>
   <section id="pause-menu" role="dialog" aria-label="Pause menu" aria-modal="true" aria-hidden="true" inert>
@@ -141,6 +143,7 @@
       </div>
       <button id="pause-customize" class="pause-button" type="button">Customize golfer</button>
       <button id="pause-options" class="pause-button" type="button">Options</button>
+      <button id="pause-credits" class="pause-button" type="button">Credits</button>
       <button id="fullscreen-toggle" class="pause-button" type="button" aria-label="Enter fullscreen" aria-pressed="false" title="Enter fullscreen">Fullscreen</button>
       <button id="pause-course" class="pause-button" type="button">18 Hole Course</button>
       <button id="pause-scorecard" class="pause-button" type="button" hidden>Scorecard</button>
@@ -170,7 +173,7 @@
           <label>Hole<select id="hole-select" aria-label="Target hole"></select></label>
           <label class="checkbox"><input id="ball-tee" type="checkbox"> Ball on tee</label>
           <button id="practice-putt" type="button" class="menu-button">Practice putt</button>
-      <button id="practice-bunker" type="button" class="menu-button">Practice bunker · B</button>
+      <button id="practice-bunker" type="button" class="menu-button">Practice bunker</button>
         </div>
       </details>
       <details class="option-section">
@@ -200,13 +203,22 @@
         <div class="option-section-content">
           <label>Mouse sensitivity <output id="sensitivity-output">1.0</output><input id="sensitivity" type="range" min="0.3" max="2" value="1" step="0.1"></label>
           <label>Hit strength <output id="strength-output">1.0</output><input id="strength" type="range" min="0.4" max="1.8" value="1" step="0.1"></label>
-          <div class="controls"><span>1–6 / [ ] <b>Change club</b></span><span>WASD <b>Walk</b></span><span>Shift <b>Run</b></span><span>Space <b>Jump</b></span><span>LMB + ← → <b>Swing</b></span><span>LMB + ↑ ↓ <b>Tilt club</b></span><span>Q / E <b>Close / open face</b></span><span>Wheel <b>Change club</b></span><span>Hold RMB <b>Look around / release to return</b></span><span>Alt + LMB + ↑ ↓ <b>Height (Y)</b></span><span>X <b>Square face</b></span><span>R <b>Reset</b></span><span>P <b>Practice putt</b></span><span>N <b>Next hole</b></span><span>F <b>Follow ball</b></span><span>Esc <b>Pause</b></span></div>
+          <div class="controls"><span>1–6 / [ ] <b>Change club</b></span><span>WASD <b>Walk</b></span><span>Shift <b>Run</b></span><span>Space <b>Jump</b></span><span>LMB + ← → <b>Swing</b></span><span>LMB + ↑ ↓ <b>Tilt club</b></span><span>Q / E <b>Close / open face</b></span><span>Wheel <b>Change club</b></span><span>Hold RMB <b>Look around / release to return</b></span><span>Alt + LMB + ↑ ↓ <b>Height (Y)</b></span><span>X <b>Square face</b></span><span>R <b>Reset · asks first</b></span><span>N <b>Next hole after holing out</b></span><span>Esc <b>Pause</b></span></div>
         </div>
       </details>
       <button class="menu-button play-button">Done</button>
+      <button id="options-credits" class="menu-button" type="button">Credits</button>
+    </form>
+  </dialog>
+  <dialog id="credits" aria-labelledby="credits-title">
+    <form method="dialog">
+      <small class="credits-eyebrow">FREE GOLF</small>
+      <h2 id="credits-title">Credits</h2>
+      <p class="credits-intro">Thanks to the artists who helped bring the course to life.</p>
       <p class="asset-credit">Flag by <a href="https://sketchfab.com/3d-models/low-poly-golf-flag-animated-a6ebddcfff9a4c8a912551530ebfdb45" target="_blank" rel="noopener noreferrer">prorookie123</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
       <p class="asset-credit">Trees by <a href="https://sketchfab.com/3d-models/low-poly-trees-51cae4a194344e8bbfbd0a4cff205f76" target="_blank" rel="noopener noreferrer">Aditya Graphical</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
       <p class="asset-credit">Golf cart by <a href="https://sketchfab.com/3d-models/low-poly-golfcart-5233072cb81145b99a06eaa94eafdd2e" target="_blank" rel="noopener noreferrer">apolodz</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+      <button class="pause-button credits-done" type="submit" autofocus>Done</button>
     </form>
   </dialog>
   <div id="error" hidden role="alert"></div>

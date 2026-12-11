@@ -1,0 +1,9 @@
+.proximity-voice-controls{padding:14px 16px;border-radius:16px;background:#19291fe6;color:#fff7df;font-family:var(--game-font,DynaPuff,sans-serif);text-align:left}
+.proximity-voice-controls strong{display:block;font-size:17px}.proximity-voice-controls p{margin:6px 0 10px;font-size:11px;color:#c7cdb4;line-height:1.5}
+.proximity-voice-controls .voice-buttons{display:flex;gap:8px}.proximity-voice-controls button{flex:1;border:0;border-radius:11px;padding:10px;background:#3e5945;color:#fff7df;font:inherit;font-size:12px;cursor:pointer}
+.proximity-voice-controls button:disabled{opacity:.45;cursor:default}.proximity-voice-controls button:focus-visible{outline:2px solid #ead9a8;outline-offset:2px}
+.proximity-voice-controls label{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:11px}.proximity-voice-controls input{min-width:0;flex:1;accent-color:#dfc993}
+.proximity-voice-controls .voice-error{color:#f0c5a8;margin-bottom:0}
+.proximity-voice-hud{position:absolute;left:50%;top:112px;transform:translateX(-50%);max-width:min(440px,80vw);padding:8px 14px;border-radius:12px;background:#17271edb;color:#eee6ca;font:600 12px var(--game-font,DynaPuff,sans-serif);text-align:center;pointer-events:none}
+.proximity-voice-hud.voice-talking{color:#fff5d2;background:#48634ee8}.proximity-voice-hud[hidden],.proximity-voice-controls [hidden]{display:none}
+.multiplayer-turn:not([hidden])~.proximity-voice-hud{top:196px}

@@ -36,9 +36,8 @@ export function createCourseRoundUI({holes,round,onNext,onSelectHole,onOpen,onRe
   const head=document.createElement('thead');head.innerHTML='<tr><th>Hole</th><th>Name</th><th>Par</th><th>Metres</th><th>Strokes</th></tr>';
   const body=document.createElement('tbody');
   const rows=holes.map((hole,index)=>{
-    const row=document.createElement('tr'),number=document.createElement('td'),jump=document.createElement('button');
-    jump.type='button';jump.textContent=hole.id;jump.setAttribute('aria-label',`Play hole ${hole.id}: ${hole.name}`);
-    jump.addEventListener('click',()=>{dialog.close();onSelectHole(index);});number.append(jump);row.append(number);
+    const row=document.createElement('tr'),number=document.createElement('td');
+    number.textContent=hole.id;row.append(number);
     for(const value of [hole.name,hole.par,Math.round(hole.length),'—']){
       const cell=document.createElement('td');cell.textContent=value;row.append(cell);
     }
@@ -80,8 +79,8 @@ export function createCourseRoundUI({holes,round,onNext,onSelectHole,onOpen,onRe
   function open(){releaseTab();closeFinish();onOpen();render();dialog.showModal();}
   function advance(){if(current===holes.length-1)return;closeFinish();onNext();}
   reopen.addEventListener('click',()=>showFinish());next.addEventListener('click',advance);finishClose.addEventListener('click',closeFinish);finishNext.addEventListener('click',advance);
-  const scoreButton=document.getElementById('pause-scorecard');scoreButton.hidden=false;
-  scoreButton.addEventListener('click',open);
+  const scoreButton=document.getElementById('pause-scorecard');
+  if(scoreButton){scoreButton.hidden=false;scoreButton.addEventListener('click',open);}
   return {
     get visible(){return !finish.hidden;},
     setHole(index){current=index;finished=false;pending=false;releaseTab();finish.hidden=true;actions.hidden=true;render();},
@@ -96,6 +95,6 @@ export function createCourseRoundUI({holes,round,onNext,onSelectHole,onOpen,onRe
     handleKeyUp:event=>heldCard.release(event),
     releaseTab,
     showFinish,closeFinish,open,
-    destroy(){actions.remove();finish.remove();dialog.remove();scoreButton.removeEventListener('click',open);scoreButton.hidden=true;},
+    destroy(){actions.remove();finish.remove();dialog.remove();if(scoreButton){scoreButton.removeEventListener('click',open);scoreButton.hidden=true;}},
   };
 }

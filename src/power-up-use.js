@@ -11,20 +11,30 @@ export const POWER_UP_USE={
   mushroom:{duration:1.65,caption:'Taking a bite…',kind:'bite'},
 };
 const smooth=x=>{const t=THREE.MathUtils.clamp(x,0,1);return t*t*(3-2*t);};
+export const MOUTH_SMOKE_VIEW={position:[.075,-.18,-.20],rotation:[0,Math.PI/2-.55,-.10],scale:.75};
+const mouthHeldPoses=Object.fromEntries(['cigar','cigarette'].map(id=>{
+  const length=id==='cigar'?.215:.20,radius=id==='cigar'?.022:.0125;
+  const p=new THREE.Vector3(length/2,-radius-.004,0).multiplyScalar(MOUTH_SMOKE_VIEW.scale)
+    .applyEuler(new THREE.Euler(...MOUTH_SMOKE_VIEW.rotation)).add(new THREE.Vector3(...MOUTH_SMOKE_VIEW.position));
+  return [id,{x:p.x,y:p.y,z:p.z,rx:MOUTH_SMOKE_VIEW.rotation[0],ry:MOUTH_SMOKE_VIEW.rotation[1],rz:MOUTH_SMOKE_VIEW.rotation[2],scale:MOUTH_SMOKE_VIEW.scale}];
+}));
 
 export function powerUpUsePose(id,elapsed,{reducedMotion=false}={}){
   if(!Object.hasOwn(POWER_UP_USE,id))return null;const use=POWER_UP_USE[id];
-  const t=THREE.MathUtils.clamp(elapsed/use.duration,0,1),rise=smooth(t/.25),lower=smooth((t-.70)/.30),hold=rise*(1-lower);
+  const t=THREE.MathUtils.clamp(elapsed/use.duration,0,1),rise=smooth(t/.25),lower=mouthHeldPoses[id]?0:smooth((t-.70)/.30),hold=rise*(1-lower);
   const drink=use.kind==='drink',bite=use.kind==='bite';
   if(reducedMotion)return {t,visible:elapsed>=0&&t<1,x:.20,y:-.34,z:-.46,rx:0,ry:0,rz:0,scale:1.1,contact:0,opacity:smooth(t/.15)*(1-smooth((t-.8)/.2))};
   const contact=smooth((t-.27)/.15)*(1-smooth((t-.61)/.12));
-  return {t,visible:elapsed>=0&&t<1,x:THREE.MathUtils.lerp(.28,drink?.07:.11,hold),
+  const pose={t,visible:elapsed>=0&&t<1,x:THREE.MathUtils.lerp(.28,drink?.07:.11,hold),
     y:THREE.MathUtils.lerp(-.59,drink?-.24:bite?-.19:-.12,hold),z:THREE.MathUtils.lerp(-.50,drink?-.32:-.30,hold),
     rx:drink?contact*.95:bite?contact*.32:0,ry:use.kind==='smoke'?hold*1.05:hold*-.18,
     rz:drink?-.10*hold:hold*.22,scale:1.25*(bite?1-.18*smooth((t-.48)/.1):1),contact};
+  // Finish in exactly the persistent mouth pose instead of lowering the prop.
+  if(mouthHeldPoses[id])for(const key of ['x','y','z','rx','ry','rz','scale'])pose[key]=THREE.MathUtils.lerp(pose[key],mouthHeldPoses[id][key],smooth((t-.70)/.30));
+  return pose;
 }
 
-function smokeTexture(){
+export function smokeTexture(){
   const size=32,data=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const radius=Math.hypot((x+.5)/size*2-1,(y+.5)/size*2-1),alpha=Math.max(0,1-radius),i=(y*size+x)*4;

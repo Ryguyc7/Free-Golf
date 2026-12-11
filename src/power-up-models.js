@@ -25,17 +25,40 @@ export function createPowerUpModel(id,{display=false}={}){
     return mesh(name,new THREE.ExtrudeGeometry(shape,{depth:.002,bevelEnabled:true,bevelSize:.0014,bevelThickness:.001,bevelSegments:1,curveSegments:5}),mat,[0,0,0],parent);
   };
   if(id==='beer'){
-    const amber=material('Muted ochre beer can','#b58d50',.62),aluminium=material('Soft aluminium can ends','#c5c8b9',.48);aluminium.metalness=.45;
-    lathe('Rounded beer can',[[0,.004],[.040,.004],[.049,.008],[.054,.016],[.056,.027],[.056,.156],[.053,.168],[.049,.174],[0,.174]],amber);
-    ring('Rolled can bottom rim',.049,.003,.011,aluminium);ring('Rolled can top rim',.050,.0035,.174,aluminium);
-    mesh('Inset aluminium can lid',new THREE.CylinderGeometry(.048,.048,.002,20),aluminium,[0,.174,0]);
-    mesh('Cream wrapped can label',new THREE.CylinderGeometry(.0566,.0566,.064,20,1,true),cream,[0,.094,0]);
-    ring('Ochre label lower edge',.0568,.001,.062,gold);ring('Ochre label upper edge',.0568,.001,.126,gold);
-    ellipsoid('Sage can badge',[0,.094,.057],[.017,.022,.002],sage);
-    ellipsoid('Cream little grain emblem',[0,.094,.059],[.004,.011,.001],cream);
-    ellipsoid('Dark can drinking opening',[0,.1755,.022],[.016,.0012,.009],dark);
-    const tab=mesh('Aluminium pull tab',new THREE.TorusGeometry(.012,.0027,5,14),aluminium,[0,.178,-.004]);tab.rotation.x=Math.PI/2;tab.scale.set(.65,1.15,1);
-    mesh('Pull tab rivet',new THREE.CylinderGeometry(.0035,.0035,.003,8),aluminium,[0,.178,-.012]);
+    const green=material('Emerald green bottle','#07865b',.30);green.metalness=.08;
+    const capGold=material('Golden bottle cap','#e0b84d',.43);capGold.metalness=.25;
+    const labelGold=material('Golden oval bottle label','#c8a52e',.86),ivory=material('Ivory label inset','#e9e5c9',.88);
+    const ink=material('Charcoal bottle label band','#20282a',.90);
+    lathe('Rounded green beer bottle',[[0,.003],[.035,.003],[.044,.006],[.049,.014],[.051,.025],[.051,.127],
+      [.050,.139],[.046,.149],[.038,.158],[.029,.165],[.023,.175],[.021,.188],[.0195,.235],[.021,.243],[.021,.250],[0,.250]],green);
+    ring('Rounded green bottle lip',.0205,.002,.247,green);
+    const cap=mesh('Crimped gold bottle cap',new THREE.LatheGeometry([[0,.246],[.021,.246],[.024,.247],[.024,.251],[.023,.255],[.016,.257],[0,.257]].map(p=>new THREE.Vector2(...p)),48),capGold);
+    const capPoints=cap.geometry.attributes.position;
+    for(let i=0;i<capPoints.count;i++){
+      const x=capPoints.getX(i),z=capPoints.getZ(i),r=Math.hypot(x,z);
+      if(r>.021){const corrugation=1+.035*Math.cos(Math.atan2(z,x)*16);capPoints.setXYZ(i,x*corrugation,capPoints.getY(i),z*corrugation);}
+    }
+    cap.geometry.computeVertexNormals();
+    // Wrap each layer of the label around the bottle's rounded body.
+    const label=(name,shape,depth,mat)=>{
+      const flat=new THREE.ShapeGeometry(shape,16),points=flat.attributes.position,ids=flat.index.array,positions=[];
+      const triangle=(a,b,c,level=0)=>{
+        if(level<5&&Math.max(a.distanceToSquared(b),b.distanceToSquared(c),c.distanceToSquared(a))>.008**2){
+          const ab=a.clone().add(b).multiplyScalar(.5),bc=b.clone().add(c).multiplyScalar(.5),ca=c.clone().add(a).multiplyScalar(.5);
+          triangle(a,ab,ca,level+1);triangle(ab,b,bc,level+1);triangle(ca,bc,c,level+1);triangle(ab,bc,ca,level+1);return;
+        }
+        for(const p of [a,b,c])positions.push(p.x,p.y+.082,Math.sqrt(.051**2-p.x*p.x)+depth);
+      };
+      for(let i=0;i<ids.length;i+=3)triangle(...[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(points,ids[i+j])));
+      flat.dispose();const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();mesh(name,geometry,mat);
+    };
+    const oval=(rx,ry)=>new THREE.Shape().absellipse(0,0,rx,ry,0,Math.PI*2,false);
+    label('Gold oval bottle label',oval(.033,.048),.0006,labelGold);
+    label('Ivory oval label centre',oval(.025,.036),.0010,ivory);
+    const band=new THREE.Shape();band.moveTo(-.034,-.007);band.lineTo(.033,-.016);band.quadraticCurveTo(.037,-.016,.037,-.012);
+    band.lineTo(.037,.004);band.quadraticCurveTo(.037,.008,.033,.009);band.lineTo(-.033,.018);band.quadraticCurveTo(-.037,.018,-.037,.014);
+    band.lineTo(-.037,-.003);band.quadraticCurveTo(-.037,-.007,-.034,-.007);
+    label('Dark diagonal bottle label band',band,.0015,ink);
   }else if(id==='coffee'){
     lathe('Rounded sage coffee mug',[[0,.009],[.038,.009],[.052,.017],[.058,.045],[.063,.139],[.061,.158],[.055,.163],[.050,.154],[.051,.052],[0,.030]],sage);
     ring('Cream rolled ceramic rim',.056,.006,.156,cream);ring('Mug foot',.044,.004,.014,cream);

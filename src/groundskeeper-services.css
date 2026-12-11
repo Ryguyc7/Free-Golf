@@ -11,6 +11,7 @@
 .keeper-service strong {font-size:17px;}
 .keeper-service span {font-size:11px;line-height:1.6;color:#ffffff99;}
 .keeper-service:hover,.keeper-service:focus-visible {background:#ffffff16;}
+.keeper-service[data-service="multiplayer"] {grid-column:1/-1;min-height:96px;}
 .keeper-services-back {width:100%;margin-top:20px;}
 body.keeper-services-open #hud,body.keeper-services-open .keeper-interact {visibility:hidden;}
 @keyframes keeper-services-in {from {opacity:0;transform:translateY(8px);}to {opacity:1;transform:none;}}

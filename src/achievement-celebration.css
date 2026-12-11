@@ -1,4 +1,4 @@
-.achievement-celebration { position: fixed; z-index: 40; top: clamp(76px,12vh,118px); left: 50%; width: min(640px,calc(100vw - 40px)); transform: translateX(-50%); pointer-events: none; font-family: var(--game-font); }
+.achievement-celebration { position: fixed; z-index: 40; top: clamp(140px,16vh,164px); left: 50%; width: min(640px,calc(100vw - 40px)); transform: translateX(-50%); pointer-events: none; font-family: var(--game-font); }
 .achievement-celebration[hidden] { display: none; }
 .achievement-celebration-card { position: relative; display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; color: #fff; background: none; box-shadow: none; text-align: center; text-shadow: 0 2px 3px #17201566; transform-origin: 50% 0; }
 .achievement-celebration-badge { display: none; }
@@ -23,7 +23,7 @@
 @keyframes achievement-spark { 0% { opacity: 0; transform: translate(0,-10px) rotate(0) scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift),125px) rotate(var(--turn)) scale(.7); } }
 @keyframes achievement-depart { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-35px) scale(.94); } }
 @media(max-width:600px) {
-  .achievement-celebration { top: 78px; width: calc(100vw - 24px); }
+  .achievement-celebration { top: 120px; width: calc(100vw - 24px); }
   .achievement-celebration-card { min-height: 0; padding: 0; border-radius: 0; }
   .achievement-celebration-badge { flex-basis: 64px; width: 64px; height: 64px; }
   .achievement-celebration-badge svg { width: 46px; height: 46px; }

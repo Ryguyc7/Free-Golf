@@ -37,6 +37,7 @@ export class GolfCart{
   interact(){
     if(!this.physics)return false;
     if(this.driving){this.exitRequested=true;return true;}
+    if(this.network&&!this.network.entering)return this.network.enter();
     if(!this.eligible)return false;
     this.onEnter();this.saved={position:this.camera.position.clone(),rotation:this.camera.quaternion.clone(),fov:this.camera.fov};
     this.scene.attach(this.camera);this.driving=true;this.exitRequested=false;this.lookYaw=0;this.elevation=.36;
@@ -50,6 +51,7 @@ export class GolfCart{
   }
   step(dt,keys){
     if(!this.physics)return;
+    if(this.network&&!this.network.canSimulate())return;
     this.syncModel();for(const collider of this.ballColliders)collider.capture();
     const input=golfCartInput(keys);
     const push=!this.driving&&this.eligible?golfCartPushInput(keys,this.player.position,this.physics.position):{pushX:0,pushZ:0};
@@ -69,7 +71,7 @@ export class GolfCart{
     this.driving=false;this.exitRequested=false;this.physics.vx=this.physics.vz=0;this.effects.breakTracks();
     this.player.position.copy(spot);this.player.add(this.camera);this.camera.position.set(0,EYE_HEIGHT,0);
     this.camera.quaternion.copy(this.saved.rotation);this.camera.rotation.z=0;this.camera.fov=this.saved.fov;this.camera.updateProjectionMatrix();
-    this.driverSeat.visible=false;this.bagStowage.restore();this.hud.hidden=true;document.body.classList.remove('cart-driving');this.onExit();return true;
+    this.driverSeat.visible=false;this.bagStowage.restore();this.hud.hidden=true;document.body.classList.remove('cart-driving');this.onExit();this.network?.exited();return true;
   }
   exitSpot(){
     const p=this.physics.position,yaw=this.physics.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -92,14 +94,14 @@ export class GolfCart{
   update(dt,{active,canEnter=true,height=720}={}){
     if(!this.physics)return;
     this.syncModel();
-    this.model.headlights.setNightAmount(this.driving?(this.scene.userData.nightAmount??0):0);
+    this.model.headlights.setNightAmount(this.driving||this.network?.remoteDriver?(this.scene.userData.nightAmount??0):0);
     this.model.headlights.updateShadows(this.camera);
-    this.eligible=active&&canEnter&&!this.driving&&Math.hypot(this.player.position.x-this.physics.position.x,this.player.position.z-this.physics.position.z)<2.7
+    this.eligible=active&&canEnter&&!this.driving&&!this.network?.blocked&&Math.hypot(this.player.position.x-this.physics.position.x,this.player.position.z-this.physics.position.z)<2.7
       &&Math.abs(this.player.position.y-this.physics.position.y)<1;
     this.prompt.hidden=!this.eligible;this.hud.hidden=!active||!this.driving;
     const promptText=this.pushing?'Pushing · Walk to keep pushing':'C · Drive cart · Hold Z to push';
     if(this.prompt.textContent!==promptText)this.prompt.textContent=promptText;
-    this.effects.update(active?dt:0,this.physics,{enabled:this.driving||this.pushing||this.physics.pushTime>0,height});
+    this.effects.update(this.network?dt:active?dt:0,this.physics,{enabled:this.driving||this.network?.remoteDriver||this.pushing||this.physics.pushTime>0,height});
     if(this.driving){
       this.avatar.body.visible=this.avatar.worldClubs.visible=false;this.avatar.bag.root.visible=this.avatar.equipmentAvailable!==false;
       this.driverStyle.update(active?dt:0);

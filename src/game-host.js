@@ -19,7 +19,7 @@ export function hostedGameUrl(hostHref,gameHref){
 export function createGameHost(win=window){
   const doc=win.document,frame=doc.createElement('iframe');
   frame.id=GAME_FRAME_ID;frame.title='Free Golf';frame.allowFullscreen=true;
-  frame.setAttribute('allow','fullscreen; autoplay');
+  frame.setAttribute('allow','fullscreen; autoplay; microphone');
   frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;';
   const loading=doc.getElementById('loading-screen');
   doc.body.replaceChildren(...(loading?[loading]:[]),frame);
@@ -30,7 +30,8 @@ export function createGameHost(win=window){
       if(href&&href!==win.location.href)win.history.replaceState(win.history.state,'',href);
       frame.focus();
     }catch{/* The initial loading screen remains usable if navigation fails. */}
-    win.golfLoading?.ready();
+    // iframe load only means its document arrived. The world's onReady signal
+    // reveals the host after models, shaders and the starting pose are ready.
   });
   frame.src=win.location.href;return frame;
 }

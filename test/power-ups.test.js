@@ -14,7 +14,7 @@ test('one carried item can be swapped, while using it consumes and locks the slo
   const slot=new PowerUpSlot();assert.equal(slot.id,null);assert.equal(slot.activate(),false);
   assert.equal(slot.pick('beer'),true);assert.equal(slot.modifiers,NEUTRAL_POWER);
   assert.equal(slot.pick('coffee'),true);assert.equal(slot.id,'coffee');
-  assert.equal(slot.activate(),true);assert.equal(slot.modifiers.moveRate,1.2);
+  assert.equal(slot.activate(),true);assert.equal(slot.modifiers.moveRate,1.5);
   assert.equal(slot.activate(),false);assert.equal(slot.pick('beer'),false);
   slot.step(20);assert.equal(slot.remaining,25);
   slot.step(100,{advance:false});assert.equal(slot.remaining,25,'menus pause the effect');

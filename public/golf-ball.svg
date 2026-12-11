@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Golf ball</title>
+  <defs>
+    <radialGradient id="ball" cx="30%" cy="23%" r="82%">
+      <stop stop-color="#fff8e5"/>
+      <stop offset=".57" stop-color="#eee0bf"/>
+      <stop offset="1" stop-color="#b9a783"/>
+    </radialGradient>
+    <linearGradient id="dimple" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#ac9a77" stop-opacity=".85"/>
+      <stop offset=".55" stop-color="#d8c8a5"/>
+      <stop offset="1" stop-color="#fff3d4"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#ball)" stroke="#ad9d7e" stroke-width=".8"/>
+  <g fill="url(#dimple)">
+    <ellipse cx="24" cy="11" rx="3.5" ry="2.8"/>
+    <ellipse cx="37" cy="11" rx="3.5" ry="2.8"/>
+    <ellipse cx="14" cy="21" rx="3.1" ry="3.8"/>
+    <ellipse cx="26" cy="21" rx="4" ry="4.2"/>
+    <ellipse cx="39" cy="21" rx="4" ry="4.2"/>
+    <ellipse cx="50" cy="21" rx="3.1" ry="3.8"/>
+    <ellipse cx="9" cy="33" rx="2.4" ry="4"/>
+    <ellipse cx="20" cy="33" rx="4" ry="4.5"/>
+    <ellipse cx="33" cy="33" rx="4.2" ry="4.5"/>
+    <ellipse cx="46" cy="33" rx="4" ry="4.5"/>
+    <ellipse cx="56" cy="33" rx="2.1" ry="3.8"/>
+    <ellipse cx="14" cy="45" rx="3" ry="3.5"/>
+    <ellipse cx="26" cy="45" rx="4" ry="4"/>
+    <ellipse cx="39" cy="45" rx="4" ry="4"/>
+    <ellipse cx="50" cy="45" rx="3" ry="3.5"/>
+    <ellipse cx="24" cy="55" rx="3.4" ry="2.3"/>
+    <ellipse cx="37" cy="55" rx="3.4" ry="2.3"/>
+  </g>
+</svg>

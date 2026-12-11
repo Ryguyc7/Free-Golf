@@ -53,7 +53,7 @@ export class GolfCartFleet{
   spawnNear(...args){for(const cart of this.carts)cart.spawnNear(...args);}
   step(dt,keys){if(this.enabled)for(const cart of this.carts)cart.step(dt,keys);}
   separatePlayer(position){if(this.enabled)for(const cart of this.carts)cart.separatePlayer(position);}
-  resolveBall(ball,from,terrain,dt){return this.enabled?resolveCartBall(ball,from,this.carts,terrain,dt):false;}
+  resolveBall(ball,from,terrain,dt){return this.enabled?resolveCartBall(ball,from,this.carts.filter(cart=>!cart.network?.remoteController),terrain,dt):false;}
   update(dt,options){
     if(!this.enabled)return;
     this.selected=this.occupied??this.nearest();
