@@ -75,5 +75,90 @@ test('guests can resume with their private session and host exit closes the room
 test('invalid room codes and failed connection service startups leave no live peer or pending request',async()=>{
   const n=network(),guest=n.client();await assert.rejects(guest.enter('join',{code:'../bad'}),/six-character/);assert.equal(n.peers.size,0);assert.equal(guest.transport.pending.size,0);
   class Broken extends EventEmitter{constructor(){super();queueMicrotask(()=>this.emit('error',{type:'network'}));}destroy(){this.destroyed=true;}}
-  const t=new BrowserRoomTransport({loadPeer:async()=>Broken,timeout:30});await assert.rejects(t.request('create',{}),/unavailable/);assert.equal(t.peer,null);
+  const t=new BrowserRoomTransport({loadPeer:async()=>Broken,timeout:30,retryDelay:1});await assert.rejects(t.request('create',{}),/network/);assert.equal(t.peer,null);
+});
+
+function signalingPeer(behavior){
+  const instances=[];
+  class Peer extends EventEmitter{
+    constructor(id){super();this.id=this.requestedId=id;this.reconnects=0;instances.push(this);queueMicrotask(()=>behavior(this,instances.length));}
+    disconnect(){this.disconnected=true;this.id=null;this.emit('disconnected');}
+    reconnect(){this.reconnects++;this.disconnected=false;}
+    destroy(){if(this.destroyed)return;this.disconnect();this.destroyed=true;this.emit('close');}
+  }
+  return {Peer,instances};
+}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+test('startup failures never reconnect an unregistered/null ID; fresh retries preserve the host room ID',async()=>{
+  const n=signalingPeer((p,index)=>{
+    if(index<3){p.emit('error',{type:'network',message:'Lost connection to server.'});p.destroy();}
+    else p.emit('open',p.id);
+  });
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,loadRooms:async()=>MultiplayerRooms,retryDelay:1});
+  try{
+    const room=await t.request('create',{name:'Host'});
+    assert.equal(n.instances.length,3);assert.ok(n.instances.slice(0,2).every(p=>p.destroyed&&p.reconnects===0));
+    assert.equal(n.instances[2].id,`free-golf-v1-${room.code}`);
+    assert.ok(n.instances.every(p=>p.requestedId===n.instances[2].id));
+    assert.ok(n.instances.every(p=>p.reconnects===0));
+  }finally{t.close();}
+  await wait(5);assert.ok(n.instances.every(p=>p.reconnects===0));
+});
+
+test('exhausted startup retries retain the real cause and show a safe diagnostic category',async()=>{
+  const cause={type:'socket-error',message:'wss://example.invalid/?token=private'};
+  const n=signalingPeer(p=>{p.emit('error',cause);p.destroy();});
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,retryDelay:1});
+  await assert.rejects(t.request('create',{}),error=>{
+    assert.equal(error.type,'socket-error');assert.equal(error.cause,cause);
+    assert.match(error.message,/secure connection.*socket-error/);assert.ok(!error.message.includes('private'));return true;
+  });
+  assert.equal(n.instances.length,3);assert.equal(t.peer,null);assert.ok(n.instances.every(p=>p.destroyed&&p.reconnects===0));
+});
+
+test('permanent signaling errors do not retry and hanging startups time out with cleanup',async()=>{
+  const n=signalingPeer(p=>p.emit('error',{type:'browser-incompatible'}));
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,retryDelay:1});
+  await assert.rejects(t.request('create',{}),/browser-incompatible/);assert.equal(n.instances.length,1);assert.equal(n.instances[0].destroyed,true);
+  const hanging=signalingPeer(()=>{}),other=new BrowserRoomTransport({loadPeer:async()=>hanging.Peer,timeout:3,retryDelay:1});
+  await assert.rejects(other.request('create',{}),/timeout/);assert.equal(hanging.instances.length,3);
+  for(const p of hanging.instances){assert.ok(p.destroyed);assert.equal(p.listenerCount('open'),1);}
+});
+
+test('registered signaling reconnects are delayed and bounded, and shutdown cannot resurrect a peer',async()=>{
+  const n=signalingPeer(p=>p.emit('open',p.id));
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,retryDelay:1});
+  const p=await t.openPeer('registered-host');
+  p.disconnect();assert.equal(p.reconnects,0);await wait(5);assert.equal(p.reconnects,1);
+  p.disconnect();await wait(5);assert.equal(p.reconnects,2);
+  p.disconnect();await wait(10);assert.equal(p.reconnects,3);
+  p.disconnect();await wait(10);assert.equal(p.reconnects,3);
+  t.close();await wait(5);assert.equal(p.reconnects,3);assert.equal(p.destroyed,true);
+  const fresh=new BrowserRoomTransport({loadPeer:async()=>n.Peer,retryDelay:1});
+  const destroyed=await fresh.openPeer('other-host');destroyed.destroy();await wait(5);
+  assert.equal(destroyed.reconnects,0);fresh.close();
+});
+
+test('a room code collision gets a new code without reconnecting the rejected peer',async()=>{
+  const n=signalingPeer((p,index)=>{if(index===1){p.emit('error',{type:'unavailable-id'});p.destroy();}else p.emit('open',p.id);});
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,loadRooms:async()=>MultiplayerRooms,retryDelay:1});
+  try{
+    const room=await t.request('create',{});
+    assert.equal(n.instances.length,2);assert.notEqual(n.instances[0].requestedId,n.instances[1].requestedId);
+    assert.equal(n.instances[1].id,`free-golf-v1-${room.code}`);assert.equal(n.instances[0].reconnects,0);
+  }finally{t.close();}
+});
+
+test('cancelling startup or a retry delay stops immediately and does not close a later host attempt',async()=>{
+  const n=signalingPeer((p,index)=>{if(index>1)p.emit('open',p.id);});
+  const t=new BrowserRoomTransport({loadPeer:async()=>n.Peer,loadRooms:async()=>MultiplayerRooms,retryDelay:1});
+  const old=t.request('create',{});const rejected=assert.rejects(old,/closed/);await flush();
+  const replacement=t.request('create',{});await rejected;const room=await replacement;
+  assert.equal(t.auth.code,room.code);assert.equal(n.instances[0].destroyed,true);assert.equal(n.instances[1].destroyed,undefined);
+  t.close();
+  const broken=signalingPeer(p=>p.emit('error',{type:'network'}));
+  const other=new BrowserRoomTransport({loadPeer:async()=>broken.Peer,retryDelay:1000});
+  const pending=other.request('create',{}),closed=assert.rejects(pending,/closed/);await flush();other.close();await closed;
+  assert.equal(broken.instances.length,1);assert.equal(other.retryWait,null);assert.equal(other.peer,null);
 });

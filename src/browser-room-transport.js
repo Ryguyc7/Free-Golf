@@ -2,25 +2,81 @@ const PROTOCOL='free-golf-peer-v1',PREFIX='free-golf-v1-',TIMEOUT=15000;
 export const BROWSER_RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(3)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
 const connectionError=()=>new Error('Could not connect to the host. Check the room code and keep the host’s game open. Some networks need a TURN relay.');
+const cancelled=()=>Object.assign(new Error('Room closed.'),{type:'cancelled'});
+const signalingError=cause=>{
+  const type=String(cause?.type??'unknown'),details={
+    network:'The browser lost its connection to the room service.',
+    'socket-error':'The browser could not open a secure connection to the room service.',
+    'server-error':'The room service returned an error.',
+    timeout:'The room service did not respond in time.',
+    'browser-incompatible':'This browser does not support the required multiplayer connection.',
+    'invalid-id':'The room service rejected the room ID.',
+    'invalid-key':'The room service rejected its connection key.',
+    'ssl-unavailable':'The room service could not establish a secure connection.'
+  };
+  if(type==='unavailable-id')return Object.assign(new Error('Room code is in use.',{cause}),{type,collision:true});
+  // Retain the original exception for debugging without displaying URLs/tokens.
+  return Object.assign(new Error(`${details[type]??'The room connection failed.'} (${Object.hasOwn(details,type)?type:'unknown'}). ${['network','socket-error','server-error','timeout'].includes(type)?'Automatic retries failed. Try again, or check whether your network blocks the connection service.':''}`.trim(),{cause}),{type});
+};
 
 // PeerServer Cloud only introduces browsers. The host runs the same validated
 // room rules as the Node server; game messages travel on encrypted data channels.
 export class BrowserRoomTransport{
   constructor({loadPeer=async()=>(await import('peerjs')).Peer,
     loadRooms=async()=>(await import('../server/multiplayer-rooms.js')).MultiplayerRooms,
-    rtcConfig=BROWSER_RTC_CONFIG,timeout=TIMEOUT}={}){
-    Object.assign(this,{loadPeer,loadRooms,rtcConfig,timeout});this.pending=new Map();this.connections=new Set();this.sequence=0;this.generation=0;
+    rtcConfig=BROWSER_RTC_CONFIG,timeout=TIMEOUT,retryDelay=350}={}){
+    Object.assign(this,{loadPeer,loadRooms,rtcConfig,timeout,retryDelay});this.pending=new Map();this.connections=new Set();this.sequence=0;this.generation=0;
   }
   async openPeer(id){
-    const Peer=await this.loadPeer(),peer=new Peer(id,{secure:true,debug:0,config:this.rtcConfig});this.peer=peer;
-    peer.on('connection',conn=>this.incoming(conn));
-    peer.on('disconnected',()=>{if(!this.closing&&!peer.destroyed)try{peer.reconnect();}catch{}});
-    peer.on('error',error=>{if(this.connection&&!this.connection.open)this.rejectPending(connectionError());});
-    await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(new Error('The free connection service did not respond. Please try again.')),this.timeout);
-      peer.once('open',()=>{clearTimeout(timer);resolve();});
-      peer.once('error',error=>{clearTimeout(timer);reject(error?.type==='unavailable-id'?Object.assign(new Error('Room code is in use.'),{collision:true}):new Error('The free connection service is unavailable. Please try again.'));});
-    });return peer;
+    const generation=this.generation,Peer=await this.loadPeer();
+    const current=()=>!this.closing&&generation===this.generation;
+    for(let attempt=0;attempt<3;attempt++){
+      if(!current())throw cancelled();
+      const peer=new Peer(id,{secure:true,debug:0,config:this.rtcConfig});this.peer=peer;
+      const life={peer,stopped:false,openedId:null,retries:0};this.peerLife=life;
+      const live=()=>current()&&!life.stopped&&this.peer===peer&&!peer.destroyed;
+      const reconnect=()=>{
+        // PeerJS clears id during disconnect, including inside destroy(). Only
+        // reconnect a previously registered peer, and defer until destroy ends.
+        if(!live()||!life.openedId||life.timer)return;
+        if(life.retries>=3){this.emit({type:'error',message:'The room connection service is unreachable. Existing players may keep playing, but new players cannot join. Leave and host again to retry.'});return;}
+        life.timer=setTimeout(()=>{
+          life.timer=null;if(!live()||!peer.disconnected)return;
+          life.retries++;try{peer.reconnect();}catch{reconnect();}
+        },this.retryDelay*2**life.retries);
+      };
+      peer.on('connection',conn=>{if(live())this.incoming(conn);else conn.close();});
+      peer.on('open',openedId=>{if(live()&&typeof openedId==='string'&&openedId){life.openedId=openedId;life.retries=0;clearTimeout(life.timer);life.timer=null;}});
+      peer.on('disconnected',reconnect);
+      peer.on('close',()=>{life.stopped=true;clearTimeout(life.timer);life.timer=null;});
+      peer.on('error',error=>{if(live()&&life.openedId&&this.connection&&!this.connection.open)this.rejectPending(signalingError(error));});
+      try{
+        await new Promise((resolve,reject)=>{
+          const finish=error=>{
+            clearTimeout(timer);peer.off('open',opened);peer.off('error',failed);peer.off('close',closed);life.cancel=null;
+            error?reject(error):resolve();
+          };
+          const opened=openedId=>finish(typeof openedId==='string'&&openedId?null:signalingError({type:'invalid-id'}));
+          const failed=error=>finish(signalingError(error)),closed=()=>finish(signalingError({type:'network'}));
+          const timer=setTimeout(()=>failed({type:'timeout'}),this.timeout);
+          life.cancel=()=>finish(cancelled());peer.once('open',opened);peer.once('error',failed);peer.once('close',closed);
+        });
+        if(!live())throw cancelled();return peer;
+      }catch(error){
+        this.stopPeer(peer);if(this.peer===peer)this.peer=null;
+        if(!current())throw cancelled();
+        if(!['network','socket-error','server-error','timeout'].includes(error.type)||attempt===2)throw error;
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{this.retryWait=null;resolve();},this.retryDelay*2**attempt);
+          this.retryWait=()=>{clearTimeout(timer);this.retryWait=null;reject(cancelled());};
+        });
+      }
+    }
+  }
+  stopPeer(peer,destroy=true){
+    const life=this.peerLife;
+    if(life&&life.peer===peer){life.stopped=true;clearTimeout(life.timer);life.timer=null;life.cancel?.();}
+    if(destroy)peer?.destroy();
   }
   emit(event){this.stream?.onmessage?.({data:JSON.stringify(event)});}
   status(connected){if(connected)this.stream?.onopen?.();else this.stream?.onerror?.();}
@@ -102,27 +158,30 @@ export class BrowserRoomTransport{
   async request(action,body){
     if(action==='create'){
       this.close();this.closing=false;this.ended=false;
+      const generation=this.generation;
       for(let attempt=0;attempt<3;attempt++){
         const code=roomCode();
         try{
-          await this.openPeer(PREFIX+code);const Rooms=await this.loadRooms();this.rooms=new Rooms({createCode:()=>code});
+          await this.openPeer(PREFIX+code);const Rooms=await this.loadRooms();if(this.closing||generation!==this.generation)throw cancelled();this.rooms=new Rooms({createCode:()=>code});
           const value=this.rooms.create(body);this.auth={code,playerId:value.playerId,token:value.token,transport:'peer'};
           this.lastState=value.state;return {...value,transport:'peer',hosting:true};
-        }catch(error){this.peer?.destroy();this.peer=null;if(!error.collision||attempt===2){this.close();throw error;}}
+        }catch(error){if(generation!==this.generation)throw cancelled();this.stopPeer(this.peer);this.peer=null;if(!error.collision||attempt===2){this.close();throw error;}}
       }
     }
     if(action==='join'){
       this.close();this.closing=false;this.ended=false;
+      const generation=this.generation;
       try{const code=String(body.code??'').trim().toUpperCase();await this.connect(code);const value=await this.rpc('join',{...body,code});
         this.auth={code,playerId:value.playerId,token:value.token,transport:'peer'};this.lastState=value.state;return {...value,transport:'peer'};
-      }catch(error){this.close();throw error;}
+      }catch(error){if(generation===this.generation)this.close();throw error;}
     }
     if(action==='state'&&!this.auth){
       if(body.auth?.transport!=='peer')throw new Error('This room used the old local server.');
       if(body.auth.hosting)throw new Error('The host’s room ends when their browser is reloaded.');
       this.closing=false;this.ended=false;
+      const generation=this.generation;
       try{await this.connect(body.auth.code);const value=await this.rpc('state',body);this.auth=body.auth;this.lastState=value.state;return value;}
-      catch(error){this.close();throw error;}
+      catch(error){if(generation===this.generation)this.close();throw error;}
     }
     if(this.rooms){
       if(action==='state'){const {room}=this.rooms.authenticate(this.auth);return {state:this.rooms.snapshot(room)};}
@@ -142,6 +201,7 @@ export class BrowserRoomTransport{
   }
   close(){
     this.closing=true;this.generation++;this.rejectPending(new Error('Room closed.'));
+    this.retryWait?.();this.stopPeer(this.peer,false);
     const rooms=this.rooms;this.rooms=null;
     const sessions=[...this.connections],peer=this.peer;
     for(const session of sessions){if(session.conn.open)session.conn.send({kind:'ended'});session.off?.();}
