@@ -20,9 +20,12 @@ function setup({reject=false,keyboard=null}={}){
 test('fullscreen toggles the whole page and follows browser-initiated exits',async()=>{
   const {doc,button,attributes,control}=setup();
   assert.equal(attributes.get('aria-label'),'Enter fullscreen');
+  assert.equal(button.textContent,'Fullscreen');
   await control.toggle();assert.equal(doc.fullscreenElement,doc.documentElement);
   assert.equal(attributes.get('aria-pressed'),'true');assert.equal(button.title,'Exit fullscreen');
+  assert.equal(button.textContent,'Exit fullscreen');
   await doc.exitFullscreen();assert.equal(attributes.get('aria-pressed'),'false');
+  assert.equal(button.textContent,'Fullscreen');
   await control.toggle();await control.toggle();assert.equal(doc.fullscreenElement,null);
   assert.equal(button.disabled,false);control.destroy();
 });
@@ -44,6 +47,7 @@ test('fullscreen belongs to the persistent host and stays active across next-hol
   assert.equal(host.fullscreenElement,host.documentElement);assert.equal(first.attributes.get('aria-pressed'),'true');
   first.view.dispatchEvent(new Event('pagehide'));
   const next=child();assert.equal(next.attributes.get('aria-pressed'),'true','the next hole sees the existing fullscreen session');
+  assert.equal(next.button.textContent,'Exit fullscreen');
   assert.equal(host.fullscreenElement,host.documentElement,'N must not replace or exit the fullscreen document');
   await next.control.toggle();assert.equal(host.fullscreenElement,null);
   assert.equal(next.attributes.get('aria-pressed'),'false');

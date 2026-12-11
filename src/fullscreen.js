@@ -8,6 +8,7 @@ export function bindFullscreenToggle(button,{document:doc=globalThis.document,on
   let pending=false,fullscreenState=null,destroyed=false;
   const sync=()=>{
     const active=!!target.fullscreenElement;
+    button.textContent=active?'Exit fullscreen':'Fullscreen';
     button.setAttribute('aria-pressed',String(active));
     button.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
     button.title=active?'Exit fullscreen':'Enter fullscreen';
